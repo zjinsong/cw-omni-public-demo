@@ -211,9 +211,9 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 <main class="deck" aria-label="中国区接入 Global CloudWatch Omni 配置说明">
 <header class="deck-header"><span><b class="mark"></b>CLOUDWATCH OMNI</span><span>中国区 → GLOBAL</span></header>
 <section class="slide cover is-active" data-title="中国区接入 Global CloudWatch Omni">
- <div class="content"><div><p class="kicker">配置过程与注意事项</p><h1>中国区日志<br>接入 <em>Global</em><br>CloudWatch Omni</h1><p class="subtitle">EC2 文件采集 · 跨分区身份联合<br>Lambda 转发 · Omni 查询</p><div class="cover-meta">源账号 aaa / 目标账号 bbbb<br>文中账号、实例和名称均为占位符</div></div>
+ <div class="content"><div><p class="kicker">配置过程与注意事项</p><h1>中国区日志<br>接入 <em>Global</em><br>CloudWatch Omni</h1><p class="subtitle">EC2 文件采集 · 跨分区身份联合<br>Lambda 转发 · Omni 查询</p></div>
  <div class="route"><div class="region source"><span class="label">SOURCE / aws-cn</span><h3>中国 · 宁夏</h3><p>cn-northwest-1<br>EC2 → Agent → Logs → Lambda</p></div><div class="route-arrow">短期 JWT → Global 临时凭证<br>↓ 日志转发</div><div class="region target"><span class="label">DESTINATION / aws</span><h3>Global · us-east-1</h3><p>CloudWatch Logs → Dataset → Omni<br>Global 管理员配置本地数据接入</p></div></div></div>
- <aside class="notes">源服务继续运行在中国区。日志通过 Lambda 写入 Global，再由 Global 的 Dataset integration 接入 Omni。身份联合只负责获得目标角色临时凭证。账号 aaa 和 bbbb 为占位符。GitHub README 按同一顺序提供配置步骤与脚本。</aside>
+ <aside class="notes">源服务继续运行在中国区。日志通过 Lambda 写入 Global，再由 Global 的 Dataset integration 接入 Omni。身份联合只负责获得目标角色临时凭证。GitHub README 按同一顺序提供配置步骤与脚本。</aside>
 </section>
 <section class="slide" data-title="整体架构">
  <div class="page-head"><p class="kicker">01 / 整体架构</p><h2>日志先到 Global，再由 Omni 查询</h2><p class="subtitle">实线：数据路径；虚线：临时凭证获取。</p></div>
@@ -221,7 +221,7 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
       <title id="arch-title">中国区 EC2 到 Global CloudWatch Omni 的整体架构</title><desc id="arch-desc">中国区 EC2 文件由 CloudWatch Agent 采集，进入中国区日志组，经订阅触发 Lambda。Lambda 过滤、打码并补齐资源身份，获取跨分区临时凭证，写入 Global 日志组。Dataset integration 将日志送入 Dataset，再由 Omni Space 查询。</desc>
       <defs><marker id="data-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="arrow-fill"/></marker><marker id="identity-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="identity-fill"/></marker></defs>
       <rect x="0" y="0" width="815" height="590" rx="18" class="zone china-zone"/><rect x="845" y="0" width="875" height="590" rx="18" class="zone global-zone"/>
-      <text x="30" y="45" class="zone-label">AWS 中国 / aws-cn</text><text x="30" y="78" class="zone-sub">cn-northwest-1 · 账号 aaa</text><text x="875" y="45" class="zone-label">AWS Global / aws</text><text x="875" y="78" class="zone-sub">us-east-1 · 账号 bbbb</text>
+      <text x="30" y="45" class="zone-label">AWS 中国 / aws-cn</text><text x="30" y="78" class="zone-sub">cn-northwest-1</text><text x="875" y="45" class="zone-label">AWS Global / aws</text><text x="875" y="78" class="zone-sub">us-east-1</text>
       <rect x="30" y="135" width="205" height="155" rx="12" class="node"/><text x="52" y="173" class="node-id">01 / SOURCE</text><text x="52" y="215" class="node-title">EC2 日志文件</text><text x="52" y="251" class="node-detail">CloudWatch Agent</text>
       <rect x="285" y="135" width="215" height="155" rx="12" class="node"/><text x="307" y="173" class="node-id">02 / COLLECT</text><text x="307" y="215" class="node-title">CloudWatch Logs</text><text x="307" y="251" class="node-detail">JSON 订阅过滤器</text>
       <rect x="550" y="135" width="235" height="155" rx="12" class="node lambda-node"/><text x="572" y="173" class="node-id">03 / FORWARD</text><text x="572" y="215" class="node-title">Lambda 转发器</text><text x="572" y="251" class="node-detail">过滤 · 打码 · 资源身份</text>
