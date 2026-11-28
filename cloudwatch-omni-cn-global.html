@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 -->
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>中国区接入 Global CloudWatch Omni · 配置说明</title><link rel="icon" href="data:,"><style>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>中国区接入 Global CloudWatch Omni · 架构与部署</title><link rel="icon" href="data:,"><style>
 /* html-ppt :: base.css — reset + shared tokens + layout primitives */
 /* Default tokens. Themes in assets/themes/*.css override the :root block. */
 :root {
@@ -206,18 +206,32 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 .panel p.hint{font-size:23px;line-height:1.65}
 .panel p.reference{font-size:19px;line-height:1.6}
 .sql{font-size:23px;line-height:1.5;padding:23px}
+
+.architecture-page{display:grid;grid-template-rows:minmax(0,1fr)110px;gap:20px}
+.diagram{display:flex;align-items:flex-start;justify-content:center;min-height:0}
+.architecture{width:100%;height:560px;max-height:100%}
+.architecture-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.architecture-summary>div{border-top:2px solid var(--accent);padding:16px 20px;background:var(--surface-2);font-size:23px;line-height:1.6}
+.architecture-summary b{display:block;color:var(--accent);font-size:24px;margin-bottom:5px}
+.federation-page{display:grid;grid-template-rows:480px 108px 72px;gap:20px}
+.sequence{height:480px}.identity-foot{display:flex;flex-direction:column;gap:8px;font-size:23px;color:var(--text-2);line-height:1.6}
+.deployment-page{display:grid;grid-template-rows:minmax(0,1fr)130px;gap:26px}
+.deployment-columns{min-height:0}.deployment-columns .panel{display:flex;flex-direction:column;padding:30px}
+.deployment-columns ol{margin:0;padding-left:28px}.deployment-columns li{font-size:25px;line-height:1.8;margin-top:0}
+.deployment-columns li+li{margin-top:19px}.deployment-columns h3{font-size:30px;margin-bottom:24px}
+.deployment-tag{margin-top:auto;padding-top:19px;border-top:1px solid var(--border-strong);font-size:21px;color:var(--accent);line-height:1.7}
+.deployment-checks{display:grid;gap:12px;font-size:24px;line-height:1.7;color:var(--text-2)}
+.deployment-checks>div{background:var(--surface-2);padding:13px 22px;border-left:3px solid var(--accent)}
+.deployment-checks b{color:var(--accent);margin-right:15px}
+
 </style></head><body>
 
-<main class="deck" aria-label="中国区接入 Global CloudWatch Omni 配置说明">
+
+<main class="deck" aria-label="中国区接入 Global CloudWatch Omni">
 <header class="deck-header"><span><b class="mark"></b>CLOUDWATCH OMNI</span><span>中国区 → GLOBAL</span></header>
-<section class="slide cover is-active" data-title="中国区接入 Global CloudWatch Omni">
- <div class="content"><div><p class="kicker">配置过程与注意事项</p><h1>中国区日志<br>接入 <em>Global</em><br>CloudWatch Omni</h1><p class="subtitle">EC2 文件采集 · 跨分区身份联合<br>Lambda 转发 · Omni 查询</p></div>
- <div class="route"><div class="region source"><span class="label">SOURCE / aws-cn</span><h3>中国 · 宁夏</h3><p>cn-northwest-1<br>EC2 → Agent → Logs → Lambda</p></div><div class="route-arrow">短期 JWT → Global 临时凭证<br>↓ 日志转发</div><div class="region target"><span class="label">DESTINATION / aws</span><h3>Global · us-east-1</h3><p>CloudWatch Logs → Dataset → Omni<br>Global 管理员配置本地数据接入</p></div></div></div>
- <aside class="notes">源服务继续运行在中国区。日志通过 Lambda 写入 Global，再由 Global 的 Dataset integration 接入 Omni。身份联合只负责获得目标角色临时凭证。GitHub README 按同一顺序提供配置步骤与脚本。</aside>
-</section>
-<section class="slide" data-title="整体架构">
- <div class="page-head"><p class="kicker">01 / 整体架构</p><h2>日志先到 Global，再由 Omni 查询</h2><p class="subtitle">实线：数据路径；虚线：临时凭证获取。</p></div>
- <div class="content arch-wrap"><svg class="architecture" viewBox="0 0 1720 610" role="img" aria-labelledby="arch-title arch-desc">
+<section class="slide is-active" data-title="整体架构">
+ <div class="page-head"><p class="kicker">01 / 整体架构</p><h2>中国区日志接入 Global CloudWatch Omni</h2><p class="subtitle">中国区完成采集与处理，Global 完成日志落地、数据接入与查询。</p></div>
+ <div class="content architecture-page"><div class="diagram"><svg class="architecture" viewBox="0 0 1720 610" role="img" aria-labelledby="arch-title arch-desc">
       <title id="arch-title">中国区 EC2 到 Global CloudWatch Omni 的整体架构</title><desc id="arch-desc">中国区 EC2 文件由 CloudWatch Agent 采集，进入中国区日志组，经订阅触发 Lambda。Lambda 过滤、打码并补齐资源身份，获取跨分区临时凭证，写入 Global 日志组。Dataset integration 将日志送入 Dataset，再由 Omni Space 查询。</desc>
       <defs><marker id="data-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="arrow-fill"/></marker><marker id="identity-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="identity-fill"/></marker></defs>
       <rect x="0" y="0" width="815" height="590" rx="18" class="zone china-zone"/><rect x="845" y="0" width="875" height="590" rx="18" class="zone global-zone"/>
@@ -236,12 +250,12 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
       <path d="M625 290V375H417V402M535 460H875M1040 407V370H720V295" class="identity-path"/>
       <text x="600" y="493" class="identity-label">JWT 交换</text><text x="1260" y="446" class="node-title">角色权限约束写入范围</text><text x="1260" y="486" class="node-detail">仅目标日志组前缀</text>
       <text x="30" y="560" class="zone-sub">出境前处理日志正文</text><text x="875" y="560" class="zone-sub">数据已落地后，由同账号、同区域的 integration 接入 Dataset</text>
-    </svg></div>
- <aside class="notes">中国区 Agent 先写源日志组。订阅触发 Lambda，处理后的日志用 Global 临时凭证写入目标日志组。Dataset integration 属于目标侧本地配置，和跨分区身份联合无关。Space 查询所在账号、区域的数据。</aside>
+    </svg></div><div class="architecture-summary"><div><b>源端采集</b><span>EC2 文件 → Agent → 中国区日志组</span></div><div><b>跨分区写入</b><span>Lambda 获取 Global 临时凭证后写 Logs</span></div><div><b>目标端查询</b><span>Dataset integration → Omni Space</span></div></div></div>
+ <aside class="notes">日志数据由 Lambda 主动转发。中国区执行角色通过出站身份联合换取 Global 写入角色的临时凭证。目标日志组落地后，Global 本地的 Dataset integration 将日志接入 Dataset，供 Omni 查询。身份联合、数据传输和 Omni 接入分别配置。</aside>
 </section>
-<section class="slide" data-title="IAM 跨分区身份联合">
- <div class="page-head"><p class="kicker">02 / IAM FEDERATION</p><h2>源 STS 签发 JWT，目标 STS 返回临时凭证</h2><p class="subtitle">事先开启源账号出站联合，在 Global 注册来源 issuer 并配置写入角色。</p></div>
- <div class="content"><div><svg class="sequence" viewBox="0 0 1720 505" role="img" aria-labelledby="fed-title fed-desc">
+<section class="slide" data-title="IAM 联合原理">
+ <div class="page-head"><p class="kicker">02 / IAM 联合原理</p><h2>以中国区角色身份，获取 Global 临时凭证</h2><p class="subtitle">源 STS 签发 JWT；目标 STS 验证来源与信任条件，返回目标角色会话。</p></div>
+ <div class="content federation-page"><div><svg class="sequence" viewBox="0 0 1720 505" role="img" aria-labelledby="fed-title fed-desc">
       <title id="fed-title">跨分区 IAM 身份联合时序图</title><desc id="fed-desc">Lambda 向中国区 STS 调用 GetWebIdentityToken 获取 JWT，向 Global STS 调用 AssumeRoleWithWebIdentity。Global STS 验证来源 issuer 签名并评估信任条件，返回临时凭证。Lambda 用它调用 Global CloudWatch Logs PutLogEvents。</desc>
       <defs><marker id="seq-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" class="arrow-fill"/></marker></defs>
       <rect x="0" y="0" width="390" height="65" rx="12" class="node lambda-node"/><rect x="440" y="0" width="330" height="65" rx="12" class="node"/><rect x="870" y="0" width="370" height="65" rx="12" class="node"/><rect x="1340" y="0" width="380" height="65" rx="12" class="node omni-node"/>
@@ -253,54 +267,19 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
       <rect x="1090" y="285" width="600" height="62" rx="8" class="verify-box"/><text x="1110" y="324" class="seq-label">验签：来源 issuer / JWKS；授权：角色信任条件</text>
       <path d="M1055 382H200" class="seq-return"/><text x="220" y="364" class="seq-label">4. 返回目标角色临时凭证</text>
       <path d="M195 470H1525" class="seq-path"/><text x="220" y="452" class="seq-label">5. 使用临时凭证签名调用 PutLogEvents</text>
-    </svg></div><div class="trust"><div><b>sub</b>中国区 Lambda 执行角色 ARN</div><div><b>aud</b>两侧配置同一 audience</div><div><b>source_region</b>匹配中国区源区域</div></div><p class="reference"><a href="https://aws.amazon.com/cn/blogs/security/simplify-cross-partition-access-with-aws-iam-outbound-identity-federation/" target="_blank" rel="noopener">AWS Security Blog：IAM outbound identity federation ↗</a></p></div>
- <aside class="notes">Lambda 使用中国区执行角色调用源区域 STS，拿到 JWT，再向 Global STS 调用 AssumeRoleWithWebIdentity。目标 STS 验签并评估角色信任条件，返回临时凭证。JWT 设置为 300 秒；目标会话凭证缓存并在过期前刷新。不需要把 Global 长期访问密钥存入中国区。</aside>
+    </svg></div><div class="trust"><div><b>sub</b>限定中国区 Lambda 执行角色</div><div><b>aud</b>限定预先约定的 audience</div><div><b>source_region</b>限定中国区源区域</div></div><div class="identity-foot"><span>源账号开启出站联合；Global 注册来源 OIDC issuer。</span><span>JWT 设置为 300 秒；Global 会话凭证缓存并在到期前刷新。</span></div></div>
+ <aside class="notes">Lambda 使用中国区执行角色调用源区域 STS 的 GetWebIdentityToken，然后向 Global 区域 STS 调用 AssumeRoleWithWebIdentity。目标侧通过 issuer 的公开密钥验签，并按写入角色的信任策略检查 sub、aud 与 source_region。临时凭证只能执行目标角色授予的日志写入操作。</aside>
 </section>
-<section class="slide" data-title="配置两侧身份与写入权限">
- <div class="page-head"><p class="kicker">03 / 配置身份与权限</p><h2>中国区配置源角色，Global 配置 OIDC 信任</h2><p class="subtitle">先在本地 config.local.json 填写账号、区域、角色名与日志组。</p></div>
- <div class="content rows"><div class="two"><article class="panel"><span class="label">步骤 1 · 中国区管理员</span><h3>出站联合与 Lambda 执行角色</h3><ul><li>开启或复用源账号出站联合。</li><li>允许源角色调用 GetWebIdentityToken。</li><li>限制 audience、ES384、JWT ≤ 300 秒。</li></ul><pre><code>python scripts/configure.py source</code></pre><p class="hint">将 issuer URL、源角色 ARN、audience、源区域提供给 Global 管理员。</p></article><article class="panel"><span class="label">步骤 2 · Global 管理员</span><h3>OIDC provider 与写入角色</h3><ul><li>注册 issuer，加入相同 audience。</li><li>信任策略检查 sub / aud / source_region。</li><li>仅允许创建日志流、写目标日志组。</li></ul><pre><code>python scripts/configure.py target</code></pre><p class="hint">目标日志组提前创建；已有 OIDC provider 只追加 audience。</p></article></div><div class="check"><b>检查</b>源角色与目标信任策略完全对应；Global 写入角色使用 arn:aws，源角色使用 arn:aws-cn。</div></div>
- <aside class="notes">source 步骤保存 issuer 并生成源角色策略。target 步骤在 Global 创建写入角色和日志组。两位管理员分开操作时只需交换身份配置，不需要传递密钥。角色名、audience 或源区域变化时，需要同步更新信任条件。</aside>
+<section class="slide" data-title="实施部署">
+ <div class="page-head"><p class="kicker">03 / 实施部署</p><h2>分别配置源端转发、目标端授权与 Omni 接入</h2><p class="subtitle">部署顺序：源角色 → Global 信任与日志组 → Lambda 与订阅 → EC2 采集 → Omni。</p></div>
+ <div class="content deployment-page"><div class="three deployment-columns">
+ <article class="panel"><span class="label">中国区管理员</span><h3>采集与转发</h3><ol><li>开启出站联合，授权 Lambda 执行角色获取 JWT。</li><li>部署转发函数，配置目标区域、日志组、角色 ARN 和 audience。</li><li>创建 Logs 订阅；Agent 采集 JSON 行日志，日志流使用实例 ID。</li></ol><div class="deployment-tag">日志在源侧完成字段过滤与打码</div></article>
+ <article class="panel"><span class="label">Global 管理员</span><h3>身份信任与日志写入</h3><ol><li>注册源 issuer 为 OIDC provider，并配置相同 audience。</li><li>创建写入角色，限定源角色、受众与来源区域。</li><li>创建目标日志组，仅授予创建日志流和写入事件的权限。</li></ol><div class="deployment-tag">中国区不保存 Global 长期访问密钥</div></article>
+ <article class="panel tint"><span class="label">Global 管理员</span><h3>Omni 数据接入</h3><ol><li>复用已有 Domain 与 Space；未开通时先完成目标区域配置。</li><li>确认 Dataset integration 的执行角色覆盖目标日志组。</li><li>授予用户 Space 访问权限，在 Explore 查询日志。</li></ol><div class="deployment-tag">Dataset 角色属于 Global 本地配置</div></article>
+ </div><div class="deployment-checks"><div><b>验证</b>两端日志字段一致；Omni 可查询 logs.default；资源标识保留中国区来源。</div><div><b>注意</b>Lambda 需访问 Global STS / Logs；查询设置时间范围；Agent 保留现有采集配置。</div></div></div>
+ <aside class="notes">已有 Omni 时无需为跨分区转发重新创建 Dataset 角色，只需要检查现有执行角色是否覆盖目标日志组。资源身份由 Lambda 根据订阅来源与实例日志流生成。完整命令、策略和官方资料在仓库部署文档中。</aside>
 </section>
-<section class="slide" data-title="部署 Lambda 与 EC2 日志采集">
- <div class="page-head"><p class="kicker">04 / 部署与采集</p><h2>部署转发器，连接源日志文件</h2><p class="subtitle">部署命令在配置电脑执行；Agent 配置命令在中国区 EC2 执行。</p></div>
- <div class="content rows"><div class="three"><article class="panel steps-panel"><div><span class="step-number">步骤 3 / Lambda</span><h3>打包 SDK 与处理函数</h3></div><div><p>Python 3.12<br>256 MB / 60 秒<br>环境变量配置两侧区域、日志组、角色与 audience。</p></div><pre><code>python scripts/build_lambda.py
-python scripts/configure.py deploy</code></pre></article><article class="panel steps-panel"><div><span class="step-number">步骤 4 / Logs 订阅</span><h3>JSON 日志触发 Lambda</h3></div><div><p>订阅模式：</p><pre><code>{ $.level = * }</code></pre><p class="hint">Lambda 调用授权限制源账号与源日志组。</p></div><pre><code>python scripts/configure.py subscription</code></pre></article><article class="panel steps-panel"><div><span class="step-number">步骤 5 / EC2 Agent</span><h3>追加文件采集配置</h3></div><div><p>源文件每行一个 JSON。<br>实例角色附加中国区 CloudWatchAgentServerPolicy。</p><p class="hint">日志流使用 {instance_id}。</p></div><pre><code>bash configure-ec2.sh \
-  /path/app.jsonl \
-  /aaa/omni/ec2</code></pre></article></div><div class="check"><b>检查</b>中国区日志组持续有新记录，Lambda 正常触发，Global 目标日志组收到相应日志。</div></div>
- <aside class="notes">build_lambda 会打入支持新 STS API 的 boto3。subscription 命令在同一行输入 python scripts/configure.py subscription。Agent 用 append-config，保留已有配置。源日志必须有 level 字段；Agent 用户需要文件读取权限。源码与完整命令见 README。</aside>
-</section>
-<section class="slide" data-title="Global 管理员配置 Omni">
- <div class="page-head"><p class="kicker">05 / GLOBAL OMNI 配置</p><h2>Dataset、Domain、Space 由 Global 管理员配置</h2><p class="subtitle">这是目标区域的数据接入与访问配置，不参与跨分区身份联合。</p></div>
- <div class="content rows"><div class="two"><article class="panel tint"><span class="label">已有 Omni</span><h3>复用现有 Space 与 integration</h3><ul><li>确认 Space 在目标账号、目标区域。</li><li>检查 Dataset 角色是否覆盖目标日志组。</li><li>已覆盖则无需新增角色或 integration。</li><li>为使用者授予 Space 访问权限。</li></ul><pre><code>python scripts/configure.py dataset</code></pre><small>已有 integration 时，脚本只显示角色供检查，不覆盖原策略。</small></article><article class="panel"><span class="label">新建 Omni</span><h3>通过 Global 控制台配置</h3><ul><li>CloudWatch → Settings → Omni。</li><li>创建 Account domain 与 Space。</li><li>完成角色与 Dataset integration 配置。</li><li>从控制台进入 Space。</li></ul><pre><code>python scripts/configure.py dataset
-python scripts/configure.py omni</code></pre></article></div><div class="check"><b>检查</b>Domain / Space 为 Active；Dataset 角色允许目标日志组的 logs:IntegrateWithDataset。</div></div>
- <aside class="notes">Global 写入角色与 Dataset 角色分工不同。前者让中国区 Lambda 写入目标日志组，后者让 Global 本地 Logs 接入 Dataset。如果对方已经有 Omni，只检查现有 integration 的权限范围即可。脚本 omni 只适用于需要新建 Space 的情况。</aside>
-</section>
-<section class="slide" data-title="保留中国区资源身份">
- <div class="page-head"><p class="kicker">06 / 资源识别</p><h2>为日志附上来源账号、区域与 EC2 标识</h2><p class="subtitle">Lambda 根据订阅事件生成 resource，供 Omni 资源发现查询使用。</p></div>
- <div class="content two"><article class="panel"><h3>来源取值</h3><div class="note-list"><div><b>源账号</b><br>订阅事件中的 owner。</div><div><b>EC2 实例 ID</b><br>Agent 以 {instance_id} 命名的日志流。</div><div><b>源区域</b><br>Lambda 的 SOURCE_REGION。</div><div><b>正文中的 resource</b><br>删除后重新生成，不覆盖采集来源。</div></div></article><article class="panel"><h3>生成的 resource</h3><pre class="code-dark"><code>{
-  "cloud.provider": "aws",
-  "cloud.platform": "aws_ec2",
-  "cloud.account.id": "aaa",
-  "cloud.region": "cn-northwest-1",
-  "cloud.resource_id":
-    "arn:aws-cn:ec2:...:aaa:instance/i-aaa",
-  "host.id": "i-aaa"
-}</code></pre><p class="hint">Settings → Ingestion → AWS → Application<br>应显示源 EC2；ARN 保留 aws-cn 分区。</p></article></div>
- <aside class="notes">仅配置的源日志组和合法实例 ID 日志流会被补充 EC2 身份。示例 ARN 中省略区域，仅用于说明；实际代码生成完整 ARN。资源出现意味着来源已识别，不等于已经有 Trace 或服务拓扑。</aside>
-</section>
-<section class="slide" data-title="验证与注意事项">
- <div class="page-head"><p class="kicker">07 / 验证与注意事项</p><h2>逐段确认日志到达，再检查 Omni 查询</h2><p class="subtitle">中国区日志组 → Lambda 运行日志 → Global 日志组 → Omni Explore。</p></div>
- <div class="content two"><article class="panel"><h3>查询最近 15 分钟的来源日志</h3><pre class="code-dark sql"><code>SELECT `@timestamp`, service,
-       route, status, trace_id, resource
-FROM "logs.default"
-WHERE `@timestamp` BETWEEN
-      NOW() - INTERVAL '15' MINUTE
-      AND NOW()
-ORDER BY `@timestamp` DESC
-LIMIT 20</code></pre><p class="hint">对照两侧 trace_id 与业务字段；检查 resource 中的源区域和实例。</p><pre><code>python scripts/configure.py verify</code></pre></article><article class="panel"><h3>配置时重点检查</h3><div class="note-list"><div><b>IAM：</b>issuer、audience、sub 与源区域一致。</div><div><b>网络：</b>中国区 Lambda 可访问 Global STS 和 Logs；VPC 内检查出站连接。</div><div><b>采集：</b>JSON 行日志带 level，日志流使用实例 ID。</div><div><b>Omni：</b>Dataset 与目标日志组同账号、同区域。</div><div><b>查询：</b>使用 logs.default，明确时间上下界。</div></div><p class="reference">完整步骤、策略、脚本与官方参考见仓库 README。</p></article></div>
- <aside class="notes">先看各段日志，再看 Omni。Global 有日志但 Omni 查询不到时，重点检查 Dataset integration 范围和时间窗口。故障定位不应只依据资源列表。所有命令和排查项已经按步骤放进 README。</aside>
-</section>
-<footer class="deck-footer"><span>中国区接入 Global CloudWatch Omni · 配置说明</span><span class="slide-number" data-current="1" data-total="8"></span></footer>
+<footer class="deck-footer"><span>中国区接入 Global CloudWatch Omni</span><span class="slide-number" data-current="1" data-total="3"></span></footer>
 </main>
 <nav class="controls" aria-label="幻灯片控制"><button data-key="ArrowLeft" aria-label="上一页">←</button><button data-key="ArrowRight" aria-label="下一页">→</button><button data-key="f">全屏 F</button><button data-key="o">概览 O</button><button data-key="s">讲者 S</button></nav>
 
@@ -827,6 +806,24 @@ LIMIT 20</code></pre><p class="hint">对照两侧 trace_id 与业务字段；检
 .panel p.hint{font-size:23px;line-height:1.65}
 .panel p.reference{font-size:19px;line-height:1.6}
 .sql{font-size:23px;line-height:1.5;padding:23px}
+
+.architecture-page{display:grid;grid-template-rows:minmax(0,1fr)110px;gap:20px}
+.diagram{display:flex;align-items:flex-start;justify-content:center;min-height:0}
+.architecture{width:100%;height:560px;max-height:100%}
+.architecture-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.architecture-summary>div{border-top:2px solid var(--accent);padding:16px 20px;background:var(--surface-2);font-size:23px;line-height:1.6}
+.architecture-summary b{display:block;color:var(--accent);font-size:24px;margin-bottom:5px}
+.federation-page{display:grid;grid-template-rows:480px 108px 72px;gap:20px}
+.sequence{height:480px}.identity-foot{display:flex;flex-direction:column;gap:8px;font-size:23px;color:var(--text-2);line-height:1.6}
+.deployment-page{display:grid;grid-template-rows:minmax(0,1fr)130px;gap:26px}
+.deployment-columns{min-height:0}.deployment-columns .panel{display:flex;flex-direction:column;padding:30px}
+.deployment-columns ol{margin:0;padding-left:28px}.deployment-columns li{font-size:25px;line-height:1.8;margin-top:0}
+.deployment-columns li+li{margin-top:19px}.deployment-columns h3{font-size:30px;margin-bottom:24px}
+.deployment-tag{margin-top:auto;padding-top:19px;border-top:1px solid var(--border-strong);font-size:21px;color:var(--accent);line-height:1.7}
+.deployment-checks{display:grid;gap:12px;font-size:24px;line-height:1.7;color:var(--text-2)}
+.deployment-checks>div{background:var(--surface-2);padding:13px 22px;border-left:3px solid var(--accent)}
+.deployment-checks b{color:var(--accent);margin-right:15px}
+
 </style>
 </head>
 <body>

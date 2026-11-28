@@ -25,9 +25,9 @@ log.setLevel(logging.INFO)
 SOURCE_REGION = os.environ.get("SOURCE_REGION", "cn-northwest-1")
 DEST_REGION = os.environ.get("DEST_REGION", "us-east-1")
 DEST_ROLE_ARN = os.environ.get("DEST_ROLE_ARN", "")
-DEST_LOG_GROUP = os.environ.get("DEST_LOG_GROUP", "/bbbb/omni/ec2")
-AUDIENCE = os.environ.get("AUDIENCE", "aaa-omni")
-SOURCE_LOG_GROUP = os.environ.get("SOURCE_LOG_GROUP", "/aaa/omni/ec2")
+DEST_LOG_GROUP = os.environ.get("DEST_LOG_GROUP", "/omni/china/ec2")
+AUDIENCE = os.environ.get("AUDIENCE", "cloudwatch-omni-ingest")
+SOURCE_LOG_GROUP = os.environ.get("SOURCE_LOG_GROUP", "/omni/source/ec2")
 
 # Only these fields leave the source partition. Anything else is dropped.
 ALLOWED_FIELDS = {"ts", "level", "service", "route", "method", "status",
@@ -111,7 +111,7 @@ def dest_logs_client():
     dst_sts = boto3.client("sts", region_name=DEST_REGION,
                            config=Config(signature_version=UNSIGNED))
     creds = dst_sts.assume_role_with_web_identity(
-        RoleArn=DEST_ROLE_ARN, RoleSessionName="aaa-omni-forwarder",
+        RoleArn=DEST_ROLE_ARN, RoleSessionName="cloudwatch-omni-forwarder",
         WebIdentityToken=token,
     )["Credentials"]
     _dest_logs = boto3.client(

@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import uuid
 from unittest.mock import Mock, patch
 
 import boto3
@@ -29,7 +30,7 @@ handler = module("public_handler", ROOT / "lambda/handler.py")
 def config():
     value = json.loads((ROOT / "config.example.json").read_text())
     value.update(source_account="1" * 12, target_account="2" * 12,
-                 instance_id="i-" + "a" * 17, issuer_url="https://aaa.tokens.sts.global.api.amazonwebservices.com.cn")
+                 instance_id="i-" + "a" * 17, issuer_url="https://source-issuer.example.invalid")
     return value
 
 class ValidatingClient:
@@ -54,7 +55,7 @@ class ValidatingClient:
             self.calls.append((method, kwargs))
             if method == "get_caller_identity":
                 prefix = "aws-cn" if self.side == "source" else "aws"
-                return {"Account": self.c[self.side + "_account"], "Arn": f"arn:{prefix}:iam::" + self.c[self.side + "_account"] + ":role/aaa"}
+                return {"Account": self.c[self.side + "_account"], "Arn": f"arn:{prefix}:iam::" + self.c[self.side + "_account"] + ":role/SourceRole"}
             if method == "get_outbound_web_identity_federation_info":
                 return {"JwtVendingEnabled": True, "IssuerIdentifier": self.c["issuer_url"]}
             if method == "get_open_id_connect_provider":
@@ -66,7 +67,7 @@ class ValidatingClient:
             if method == "get_domain":
                 return {"domain": {"status": "ACTIVE"}}
             if method == "create_space":
-                return {"space": {"spaceId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}}
+                return {"space": {"spaceId": str(uuid.UUID(int=1))}}
             return {}
         return call
 
@@ -74,7 +75,7 @@ class LocalTests(unittest.TestCase):
     def test_filter_and_resource_source(self):
         c = config()
         payload = {"owner": c["source_account"], "logStream": c["instance_id"],
-            "logGroup": "/aaa/omni/ec2", "messageType": "DATA_MESSAGE", "logEvents": [
+            "logGroup": "/omni/source/ec2", "messageType": "DATA_MESSAGE", "logEvents": [
                 {"timestamp": 2, "message": json.dumps({"level": "INFO", "msg": "a@example.invalid",
                     "resource": {"cloud.provider": "spoofed"}, "private": "remove"})},
                 {"timestamp": 1, "message": "plain text"}]}

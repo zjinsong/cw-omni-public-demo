@@ -222,7 +222,7 @@ class Setup:
                     or existing.get("Condition", {}).get("StringEquals", {}).get("AWS:SourceAccount") != c["source_account"]):
                 raise ValueError("Existing Lambda statement differs; inspect it before changing the source")
         self.client("source", "logs").put_subscription_filter(logGroupName=c["source_log_group"],
-            filterName="aaa-to-global", filterPattern="{ $.level = * }",
+            filterName="forward-to-global", filterPattern="{ $.level = * }",
             destinationArn=f"arn:aws-cn:lambda:{c['source_region']}:{c['source_account']}:function:{c['function_name']}")
         print("JSON subscription ready")
 
@@ -295,7 +295,7 @@ class Setup:
             if events:
                 print(json.dumps(json.loads(events[-1]["message"]), ensure_ascii=False))
         client = self.client("target", "cloudwatchomni")
-        session = client.start_telemetry_query_session(sessionName="aaa-log-check")["sessionId"]
+        session = client.start_telemetry_query_session(sessionName="omni-log-check")["sessionId"]
         query = (ROOT / "queries" / "verify.sql").read_text(encoding="utf-8")
         query_id = client.start_telemetry_query(sessionId=session, queryString=query)["queryId"]
         for _ in range(60):
