@@ -4,6 +4,8 @@
 
 ## 打开演示
 
+[在线演示](https://zjinsong.github.io/cw-omni-public-demo/) · [IAM Federation 专页](https://zjinsong.github.io/cw-omni-public-demo/#/4)
+
 下载本仓库后，用 Chrome 或 Edge 打开 `index.html`。无需构建、登录 AWS 或连接外部 CDN。
 
 - `←` / `→` / 空格：翻页；`Home` / `End`：首页 / 末页。

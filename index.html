@@ -160,7 +160,6 @@ dest_logs.put_log_events(...)</code></pre></div>
       <div class="access-row" role="row"><div role="cell"><b>Global · Dataset 角色</b><small>Dataset integration</small></div><div role="cell"><code>logs:IntegrateWithDataset</code><small>仅放行 /bbbb/demo/*；另授 cloudwatch:PutRecords</small></div><div role="cell">哪些落地日志进入 Omni Dataset</div></div>
     </div>
     <div class="setup-bottom"><article><span>01</span><b>源侧</b><p>EC2 Agent → 日志组 → Lambda 订阅</p></article><article><span>02</span><b>联合</b><p>开启出站联合 → 注册 issuer → 配置角色</p></article><article><span>03</span><b>目标侧</b><p>日志组 → integration → Domain / Space</p></article></div>
-    <a class="source-link" href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-send-telemetry.html" target="_blank" rel="noopener">参考：Dataset integration 的角色与接入范围 ↗</a>
     <aside class="notes"><p>权限分三层看。源角色只需要获取规定 audience 和时长的令牌，并写自己的运行日志。Global 写入角色的信任策略检查来源，权限策略再限制能够操作的目标日志组。Dataset integration 使用另一个角色，单独决定哪些日志组可以进入 Dataset。Space 的访问角色与人员授权也要在目标侧配置。这样可以分别调整传输、数据接入和用户访问，而不用扩大一个角色的全部权限。</p><p>最后用一页说明当前能够展示的效果与范围。</p></aside>
   </section>
 
