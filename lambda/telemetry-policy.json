@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "service": "checkout",
+  "namespace": "omni-demo",
+  "environment": "demo",
+  "routes": {
+    "/api/cart": "GET",
+    "/api/item": "GET",
+    "/api/order": "POST",
+    "/api/pay": "POST"
+  },
+  "status_codes": ["200", "500", "502"]
+}

@@ -1,6 +1,6 @@
-# 中国区日志接入 Global CloudWatch Omni
+# 中国区遥测接入 Global CloudWatch Omni
 
-通过 CloudWatch Logs 订阅与 Lambda，将中国区 EC2 日志写入 Global CloudWatch Logs，再接入目标区域的 Omni。Lambda 使用 IAM 出站身份联合获取目标角色临时凭证，无需配置 Global 长期访问密钥。
+通过 CloudWatch Logs 订阅与 Lambda，将中国区 EC2 日志写入 Global CloudWatch Logs，再接入目标区域的 Omni。Trace 与 Metrics 的扩展路径见 [遥测接入配置](docs/telemetry.md)。Lambda 使用 IAM 出站身份联合获取目标角色临时凭证，无需配置 Global 长期访问密钥。
 
 [三页 HTML 演示稿](cloudwatch-omni-cn-global.html) · [参数模板](config.example.json) · [转发器源码](lambda/handler.py)
 
@@ -14,9 +14,11 @@
 ```mermaid
 flowchart LR
     subgraph CN["AWS 中国 · cn-northwest-1"]
-        EC2["EC2 应用日志"] --> AGENT["CloudWatch Agent"]
+        EC2["EC2 应用 · Logs / Traces / Metrics"] --> AGENT["CloudWatch Agent"]
         AGENT --> CLOG["中国区日志组"]
-        CLOG -->|"订阅过滤器"| FN["Lambda 转发器"]
+        CLOG -->|"Logs / Trace 订阅"| FN["Lambda 转发器"]
+        EC2 --> CMETRIC["中国区 CloudWatch Metrics"]
+        CMETRIC -->|"完整分钟统计 / 白名单"| FN
         FN -.->|"GetWebIdentityToken"| CSTS["中国区 STS"]
         CSTS -.->|"短期 JWT"| FN
     end
@@ -30,11 +32,15 @@ flowchart LR
     FN -.->|"AssumeRoleWithWebIdentity"| GSTS
     GSTS -.->|"角色临时凭证"| FN
     FN -->|"过滤、打码、资源标识 · PutLogEvents"| GLOG
+    FN -->|"SigV4 OTLP Traces"| SPANS["Global aws/spans"]
+    SPANS --> INTEGRATION
+    FN -->|"SigV4 OTLP Metrics"| METRICS["Global CloudWatch Metrics"]
+    METRICS --> OMNI
 ```
 
 </details>
 
-实线为日志路径，虚线为身份与授权路径。Dataset integration、Domain 和 Space 均在 Global 目标账号、目标区域配置；它们不参与跨分区身份联合。
+实线为遥测路径，虚线为身份与授权路径。日志与 Trace 经 Dataset integration 接入；Metrics 由 Omni 直接查询。Dataset integration、Domain 和 Space 均在 Global 目标账号、目标区域配置；它们不参与跨分区身份联合。
 
 ## 部署范围
 

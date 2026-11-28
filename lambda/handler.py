@@ -67,7 +67,12 @@ def transform(message, resource=None):
             del out[k]  # nested objects are not allowed
     if resource:
         # Generated from the subscription envelope, never from log content.
-        out["resource"] = resource
+        attributes = dict(resource)
+        if out.get('service') == os.environ.get('SERVICE_NAME','checkout'):
+            attributes.update({'service.name':os.environ.get('SERVICE_NAME','checkout'),
+                'service.namespace':os.environ.get('SERVICE_NAMESPACE','omni-demo'),
+                'deployment.environment.name':os.environ.get('SERVICE_ENVIRONMENT','demo')})
+        out["resource"] = dict(attributes, attributes=attributes)
     return json.dumps(out, ensure_ascii=False, separators=(",", ":"))
 
 

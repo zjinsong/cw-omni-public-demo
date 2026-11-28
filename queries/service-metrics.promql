@@ -1,0 +1,10 @@
+# Requests over five minutes (cumulative counter).
+sum(increase({"traces.span.metrics.calls", "@resource.service.name"="checkout", "service.name"="checkout"}[5m]))
+
+# Error count in the same window.
+sum(increase({"traces.span.metrics.calls", "@resource.service.name"="checkout", "service.name"="checkout", "status.code"="ERROR"}[5m]))
+
+# Mean latency in seconds, weighted by actual request count.
+sum(histogram_sum(rate({"traces.span.metrics.duration", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
+/
+sum(histogram_count(rate({"traces.span.metrics.duration", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
