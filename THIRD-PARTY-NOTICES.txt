@@ -1,9 +1,9 @@
 HTML PPT Studio (html-ppt-skill)
 https://github.com/lewislulu/html-ppt-skill
 
-The base.css, runtime.js, corporate-clean.css files and the initial deck/layout
-structure are derived from HTML PPT Studio. Presentation content, diagrams,
-deck.css and fit.js were authored for this demo.
+The embedded base styles, keyboard runtime and initial layout structure are
+derived from HTML PPT Studio. The configuration content and diagrams were
+authored for this document.
 
 MIT License
 Copyright (c) 2026 lewis

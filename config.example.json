@@ -1,0 +1,22 @@
+{
+  "source_profile": "source-cn",
+  "target_profile": "target-global",
+  "source_account": "aaa",
+  "target_account": "bbbb",
+  "source_region": "cn-northwest-1",
+  "target_region": "us-east-1",
+  "instance_id": "i-aaa",
+  "source_log_group": "/aaa/omni/ec2",
+  "target_log_group": "/bbbb/omni/ec2",
+  "audience": "aaa-omni",
+  "source_role": "AaaOmniForwarderRole",
+  "target_role": "BbbbOmniIngestRole",
+  "dataset_role": "BbbbOmniDatasetRole",
+  "space_role": "BbbbOmniSpaceRole",
+  "function_name": "aaa-omni-forwarder",
+  "domain_name": "bbbb-omni",
+  "space_name": "bbbb-space",
+  "issuer_url": "",
+  "domain_id": "",
+  "retention_days": 7
+}

@@ -1,0 +1,6 @@
+config.local.json
+.venv/
+build/
+__pycache__/
+*.pyc
+.DS_Store

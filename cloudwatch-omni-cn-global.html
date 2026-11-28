@@ -1,3 +1,312 @@
+<!doctype html>
+<!--
+HTML PPT Studio (html-ppt-skill)
+https://github.com/lewislulu/html-ppt-skill
+
+The embedded base styles, keyboard runtime and initial layout structure are
+derived from HTML PPT Studio. The configuration content and diagrams were
+authored for this document.
+
+MIT License
+Copyright (c) 2026 lewis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>中国区接入 Global CloudWatch Omni · 配置说明</title><link rel="icon" href="data:,"><style>
+/* html-ppt :: base.css — reset + shared tokens + layout primitives */
+/* Default tokens. Themes in assets/themes/*.css override the :root block. */
+:root {
+  --bg: #ffffff;
+  --bg-soft: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f2f2f4;
+  --border: rgba(0,0,0,.08);
+  --border-strong: rgba(0,0,0,.16);
+  --text-1: #111216;
+  --text-2: #55596a;
+  --text-3: #8a8f9e;
+  --accent: #3b6cff;
+  --accent-2: #7a5cff;
+  --accent-3: #ff5c8a;
+  --good: #1aaf6c;
+  --warn: #f5a524;
+  --bad:  #e0445a;
+  --grad: linear-gradient(135deg,#3b6cff,#7a5cff 55%,#ff5c8a);
+  --grad-soft: linear-gradient(135deg,#eef2ff,#f5ecff 55%,#ffeef5);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-lg: 26px;
+  --shadow: 0 10px 30px rgba(18,24,40,.08), 0 2px 6px rgba(18,24,40,.04);
+  --shadow-lg: 0 24px 60px rgba(18,24,40,.14), 0 6px 16px rgba(18,24,40,.06);
+  --font-sans: 'Inter','Noto Sans SC',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
+  --font-serif: 'Playfair Display','Noto Serif SC',Georgia,serif;
+  --font-mono: 'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace;
+  --font-display: var(--font-sans);
+  --letter-tight: -.03em;
+  --letter-normal: -.01em;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text-1);
+  font-family:var(--font-sans);font-weight:400;line-height:1.6;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  letter-spacing:var(--letter-normal)}
+img,svg,video{max-width:100%;display:block}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd,pre,samp{font-family:var(--font-mono)}
+
+/* ================= SLIDE SYSTEM ================= */
+.deck{position:relative;width:100vw;height:100vh;overflow:hidden;background:var(--bg)}
+.slide{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:72px 96px;
+  box-sizing:border-box;
+  opacity:0;pointer-events:none;
+  transition:opacity .5s var(--ease), transform .5s var(--ease);
+  transform:translateX(30px);
+  overflow:hidden;
+}
+.slide.is-active{opacity:1;pointer-events:auto;transform:translateX(0);z-index:2}
+.slide.is-prev{transform:translateX(-30px)}
+
+/* single-page standalone (used when a layout file is opened directly) */
+body.single .slide{position:relative;width:100vw;height:100vh;opacity:1;transform:none;pointer-events:auto}
+
+/* ================= TYPOGRAPHY ================= */
+.eyebrow{font-size:13px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
+.kicker{font-size:14px;font-weight:600;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+h1.title,.h1{font-family:var(--font-display);font-size:72px;line-height:1.05;font-weight:800;letter-spacing:var(--letter-tight);margin:0 0 18px;color:var(--text-1)}
+h2.title,.h2{font-family:var(--font-display);font-size:54px;line-height:1.1;font-weight:700;letter-spacing:var(--letter-tight);margin:0 0 14px}
+h3,.h3{font-size:32px;line-height:1.2;font-weight:600;letter-spacing:var(--letter-normal);margin:0 0 10px}
+h4,.h4{font-size:22px;line-height:1.3;font-weight:600;margin:0 0 8px}
+.lede{font-size:22px;line-height:1.55;color:var(--text-2);font-weight:300;max-width:62ch}
+.dim{color:var(--text-2)}
+.dim2{color:var(--text-3)}
+.mono{font-family:var(--font-mono)}
+.serif{font-family:var(--font-serif)}
+.gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+
+/* ================= LAYOUT PRIMITIVES ================= */
+.stack>*+*{margin-top:14px}
+.row{display:flex;gap:24px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grid{display:grid;gap:24px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.center{display:flex;align-items:center;justify-content:center;text-align:center}
+.fill{flex:1}
+.sp-t{padding-top:24px}.sp-b{padding-bottom:24px}
+.mt-s{margin-top:8px}.mt-m{margin-top:18px}.mt-l{margin-top:32px}
+.mb-s{margin-bottom:8px}.mb-m{margin-bottom:18px}.mb-l{margin-bottom:32px}
+
+/* ================= CARDS ================= */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:26px 28px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.card-soft{background:var(--surface-2);border:1px solid var(--border)}
+.card-outline{background:transparent;border:1.5px solid var(--border-strong);box-shadow:none}
+.card-accent{background:var(--surface);border-top:3px solid var(--accent)}
+.card-hover{transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.card-hover:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:500;
+  background:var(--surface-2);color:var(--text-2);border:1px solid var(--border)}
+.pill-accent{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 28%,transparent)}
+
+/* ================= BARS / DIVIDERS ================= */
+.divider{height:1px;background:var(--border);width:100%}
+.divider-accent{height:3px;width:72px;background:var(--accent);border-radius:2px}
+
+/* ================= CHROME (header/footer/progress) ================= */
+.deck-header{position:absolute;top:24px;left:40px;right:40px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text-3);letter-spacing:.12em;text-transform:uppercase;z-index:10;pointer-events:none}
+.deck-footer{position:absolute;bottom:24px;left:40px;right:40px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text-3);z-index:10;pointer-events:none}
+.slide-number::before{content:attr(data-current)}
+.slide-number::after{content:" / " attr(data-total)}
+.progress-bar{position:fixed;left:0;right:0;bottom:0;height:3px;background:transparent;z-index:20}
+.progress-bar > span{display:block;height:100%;width:0;background:var(--accent);transition:width .3s var(--ease)}
+
+/* ================= PRESENTER / OVERVIEW ================= */
+.notes{display:none!important}
+.notes-overlay{position:fixed;inset:auto 0 0 0;max-height:42vh;background:rgba(20,22,30,.95);color:#e8ebf4;
+  padding:20px 32px;font-size:16px;line-height:1.6;border-top:1px solid rgba(255,255,255,.1);transform:translateY(100%);
+  transition:transform .3s var(--ease);z-index:40;overflow:auto;font-family:var(--font-sans)}
+.notes-overlay.open{transform:translateY(0)}
+.overview{position:fixed;inset:0;background:rgba(10,12,18,.92);backdrop-filter:blur(12px);z-index:50;
+  display:none;padding:40px;overflow:auto}
+.overview.open{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;align-content:start}
+.overview .thumb{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  aspect-ratio:16/9;overflow:hidden;cursor:pointer;position:relative;color:var(--text-1);padding:16px;
+  font-size:11px;transition:transform .2s var(--ease)}
+.overview .thumb:hover{transform:scale(1.04)}
+.overview .thumb .n{position:absolute;top:8px;left:10px;font-weight:700;font-size:14px;color:var(--text-3)}
+.overview .thumb .t{position:absolute;bottom:10px;left:14px;right:14px;font-weight:600;color:var(--text-1)}
+
+/* ================= PRESENTER VIEW ================= */
+/* Presenter view opens in a separate popup window (S key).
+ * All presenter styles are self-contained in the popup HTML generated by runtime.js.
+ * The audience window (this file) is NOT affected — it stays as normal deck view.
+ * Only the .notes class below is needed to hide speaker notes from audience. */
+
+/* ================= UTILITY ================= */
+.hidden{display:none!important}
+.nowrap{white-space:nowrap}
+.tr{text-align:right}.tc{text-align:center}.tl{text-align:left}
+.uppercase{text-transform:uppercase;letter-spacing:.12em}
+
+/* ================= PRINT ================= */
+@media print{
+  .slide{position:relative;opacity:1!important;transform:none!important;page-break-after:always;height:100vh}
+  .deck-header,.deck-footer,.progress-bar,.notes-overlay,.overview{display:none!important}
+}
+
+
+:root{--bg:#f6f8fb;--surface:#fff;--surface-2:#edf2f6;--text-1:#152d43;--text-2:#4a6174;--text-3:#708398;--accent:#006e78;--accent-2:#295ca0;--border:#d5e0e9;--border-strong:#b9cbd8;--china-fill:#edf6f5;--global-fill:#edf3fb;--radius:14px;--shadow:none;--font-sans:'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;--font-display:var(--font-sans);--font-mono:Consolas,'Microsoft YaHei',monospace}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--surface-2)}
+.deck{position:absolute;width:1920px;height:1080px;transform-origin:top left;background:var(--bg)}
+.slide{position:absolute;inset:0;padding:110px 96px 100px;display:grid;grid-template-rows:150px 1fr;gap:25px;opacity:0;visibility:hidden;pointer-events:none;transform:none;transition:none;overflow:visible}
+.slide.is-active{opacity:1;visibility:visible;pointer-events:auto}.slide.is-prev{transform:none}
+.page-head{min-width:0}.kicker{font-size:18px;line-height:1.4;letter-spacing:.13em;margin:0 0 16px;color:var(--accent);font-weight:700}
+h1,h2,h3,p{margin:0}h2{font-size:53px;line-height:1.26;font-weight:700;letter-spacing:-.035em}h3{font-size:29px;line-height:1.4;font-weight:650;letter-spacing:-.02em}.subtitle{font-size:27px;color:var(--text-2);margin-top:15px;line-height:1.6}
+.content{min-width:0;min-height:0;position:relative}.two{display:grid;grid-template-columns:1fr 1fr;gap:32px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}.rows{display:grid;grid-template-rows:1fr 132px;gap:26px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:32px;min-width:0;min-height:0}.panel.tint{background:var(--china-fill);border-color:var(--accent)}.panel h3{margin-bottom:22px}.panel p,.panel li{font-size:27px;color:var(--text-2);line-height:1.8}.panel ul{margin:0;padding-left:27px}.panel li+li{margin-top:12px}.panel .label{display:block;color:var(--accent);font-size:20px;letter-spacing:.04em;margin-bottom:14px;font-weight:650}.muted{color:var(--text-3)}
+pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px;margin:24px 0 0;padding:24px;font-size:23px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-1)}code{font-family:var(--font-mono);font-size:.95em}.code-dark{background:var(--text-1);color:var(--surface);border:none;font-size:24px;line-height:1.65}.sql{font-size:25px;line-height:1.7;padding:28px;margin:0}.panel small{font-size:21px;line-height:1.6;color:var(--text-3);display:block;margin-top:20px}.check{padding:19px 26px;border-left:4px solid var(--accent);background:var(--surface-2);font-size:25px;line-height:1.65;align-self:end}.check b{color:var(--accent);margin-right:14px}
+.deck-header{left:96px;right:96px;top:31px;font-size:15px;letter-spacing:.11em;color:var(--text-3)}.deck-header span:first-child{display:flex;align-items:center;gap:13px}.mark{display:inline-block;width:18px;height:18px;border:4px solid var(--accent);border-radius:3px;transform:rotate(-12deg)}.deck-footer{left:96px;right:96px;bottom:29px;font-size:17px;color:var(--text-3);letter-spacing:.02em}.slide-number{color:var(--accent);font:21px var(--font-mono)}.progress-bar>span{background:var(--accent)}
+.cover{grid-template-rows:1fr}.cover .content{display:grid;grid-template-columns:1.05fr 1fr;gap:70px;align-items:center}.cover h1{font-size:89px;line-height:1.27;font-weight:750;letter-spacing:-.045em;margin:24px 0 28px}.cover h1 em{font-style:normal;color:var(--accent)}.cover .subtitle{font-size:31px;line-height:1.8}.cover-meta{margin-top:38px;font-size:23px;color:var(--text-2);padding-top:24px;border-top:1px solid var(--border-strong)}.route{display:grid;gap:24px}.region{border:1px solid var(--border);border-radius:var(--radius);padding:32px;background:var(--surface)}.region.source{background:var(--china-fill);border-color:var(--accent)}.region.target{background:var(--global-fill)}.region .label{font-size:19px;letter-spacing:.1em;color:var(--accent)}.region h3{font-size:37px;margin:13px 0 15px}.region p{font-size:26px;color:var(--text-2);line-height:1.8}.route-arrow{color:var(--accent);font-size:26px;text-align:center;line-height:1.6}
+.arch-wrap{display:flex;align-items:flex-start;justify-content:center}.architecture{width:100%;height:auto;max-height:660px}.sequence{width:100%;height:505px}.zone{stroke:var(--border);stroke-width:1.4}.china-zone{fill:var(--china-fill)}.global-zone{fill:var(--global-fill)}svg text{font-family:var(--font-sans);fill:var(--text-1)}.zone-label{font-size:27px;font-weight:700}.zone-sub{font-size:20px;fill:var(--text-2)}.node{fill:var(--surface);stroke:var(--border-strong);stroke-width:1.5}.lambda-node{stroke:var(--accent);stroke-width:2}.omni-node{fill:var(--global-fill);stroke:var(--accent-2)}.node-id{fill:var(--accent);font-size:16px;letter-spacing:.05em}.node-title{font-size:21px;font-weight:650}.node-detail{font-size:18px;fill:var(--text-2)}.data-path{fill:none;stroke:var(--accent);stroke-width:2.5;marker-end:url(#data-arrow)}.arrow-fill{fill:var(--accent)}.identity-fill{fill:var(--accent-2)}.identity-node{fill:var(--surface);stroke:var(--accent-2);stroke-width:1.5;stroke-dasharray:7 4}.identity-path{fill:none;stroke:var(--accent-2);stroke-width:2;stroke-dasharray:7 5;marker-end:url(#identity-arrow)}.identity-label{font-size:20px;fill:var(--accent-2)}.boundary-label{font-size:18px;fill:var(--text-3)}.lifeline{fill:none;stroke:var(--border-strong);stroke-width:2;stroke-dasharray:6 6}.seq-path,.seq-return{stroke:var(--accent);stroke-width:2.5;fill:none;marker-end:url(#seq-arrow)}.seq-return{stroke-dasharray:7 5}.seq-label{font-size:22px;fill:var(--text-2)}.verify-box{fill:var(--global-fill);stroke:var(--border)}
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.trust>div{border-top:2px solid var(--accent);padding:17px 20px;background:var(--surface-2);font-size:23px;line-height:1.6}.trust b{display:block;font:24px var(--font-mono);color:var(--accent);margin-bottom:8px}.steps-panel{display:grid;grid-template-rows:auto 1fr auto;gap:12px}.steps-panel pre{margin:0;font-size:22px}.step-number{font:20px var(--font-mono);color:var(--accent);display:block;margin-bottom:12px}.hint{font-size:23px;color:var(--text-2);line-height:1.7;margin-top:22px}.mono-line{font-family:var(--font-mono)}.fact-line{padding:20px 25px;border:1px solid var(--border);border-radius:9px;font-size:24px;color:var(--text-2);line-height:1.65}.note-list{display:grid;gap:17px;margin-top:24px}.note-list>div{padding-left:18px;border-left:3px solid var(--border-strong);font-size:25px;line-height:1.65;color:var(--text-2)}.note-list b{color:var(--text-1);font-weight:600}.reference{font-size:19px;margin-top:18px;color:var(--text-3)}.reference a{color:var(--accent)}
+.controls{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:6px;padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:8px;opacity:.12}.controls:hover,.controls:focus-within{opacity:1}.controls button{font:12px var(--font-sans);border:0;border-radius:4px;background:var(--surface-2);color:var(--text-1);padding:6px 12px;cursor:pointer}[data-preview='1'] .controls{display:none}
+@media print{@page{size:16in 9in;margin:0}html,body{overflow:visible;height:auto}.deck{position:static;width:1920px;height:auto;transform:none!important;overflow:visible}.slide{position:relative;width:1920px;height:1080px;visibility:visible!important;opacity:1!important;break-after:page}.controls{display:none}}
+
+
+.slide{grid-template-columns:minmax(0,1fr);justify-content:stretch}
+.rows{grid-template-rows:minmax(0,1fr)90px}
+.check{align-self:start}
+.panel p.hint{font-size:23px;line-height:1.65}
+.panel p.reference{font-size:19px;line-height:1.6}
+.sql{font-size:23px;line-height:1.5;padding:23px}
+</style></head><body>
+
+<main class="deck" aria-label="中国区接入 Global CloudWatch Omni 配置说明">
+<header class="deck-header"><span><b class="mark"></b>CLOUDWATCH OMNI</span><span>中国区 → GLOBAL</span></header>
+<section class="slide cover is-active" data-title="中国区接入 Global CloudWatch Omni">
+ <div class="content"><div><p class="kicker">配置过程与注意事项</p><h1>中国区日志<br>接入 <em>Global</em><br>CloudWatch Omni</h1><p class="subtitle">EC2 文件采集 · 跨分区身份联合<br>Lambda 转发 · Omni 查询</p><div class="cover-meta">源账号 aaa / 目标账号 bbbb<br>文中账号、实例和名称均为占位符</div></div>
+ <div class="route"><div class="region source"><span class="label">SOURCE / aws-cn</span><h3>中国 · 宁夏</h3><p>cn-northwest-1<br>EC2 → Agent → Logs → Lambda</p></div><div class="route-arrow">短期 JWT → Global 临时凭证<br>↓ 日志转发</div><div class="region target"><span class="label">DESTINATION / aws</span><h3>Global · us-east-1</h3><p>CloudWatch Logs → Dataset → Omni<br>Global 管理员配置本地数据接入</p></div></div></div>
+ <aside class="notes">源服务继续运行在中国区。日志通过 Lambda 写入 Global，再由 Global 的 Dataset integration 接入 Omni。身份联合只负责获得目标角色临时凭证。账号 aaa 和 bbbb 为占位符。GitHub README 按同一顺序提供配置步骤与脚本。</aside>
+</section>
+<section class="slide" data-title="整体架构">
+ <div class="page-head"><p class="kicker">01 / 整体架构</p><h2>日志先到 Global，再由 Omni 查询</h2><p class="subtitle">实线：数据路径；虚线：临时凭证获取。</p></div>
+ <div class="content arch-wrap"><svg class="architecture" viewBox="0 0 1720 610" role="img" aria-labelledby="arch-title arch-desc">
+      <title id="arch-title">中国区 EC2 到 Global CloudWatch Omni 的整体架构</title><desc id="arch-desc">中国区 EC2 文件由 CloudWatch Agent 采集，进入中国区日志组，经订阅触发 Lambda。Lambda 过滤、打码并补齐资源身份，获取跨分区临时凭证，写入 Global 日志组。Dataset integration 将日志送入 Dataset，再由 Omni Space 查询。</desc>
+      <defs><marker id="data-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="arrow-fill"/></marker><marker id="identity-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="identity-fill"/></marker></defs>
+      <rect x="0" y="0" width="815" height="590" rx="18" class="zone china-zone"/><rect x="845" y="0" width="875" height="590" rx="18" class="zone global-zone"/>
+      <text x="30" y="45" class="zone-label">AWS 中国 / aws-cn</text><text x="30" y="78" class="zone-sub">cn-northwest-1 · 账号 aaa</text><text x="875" y="45" class="zone-label">AWS Global / aws</text><text x="875" y="78" class="zone-sub">us-east-1 · 账号 bbbb</text>
+      <rect x="30" y="135" width="205" height="155" rx="12" class="node"/><text x="52" y="173" class="node-id">01 / SOURCE</text><text x="52" y="215" class="node-title">EC2 日志文件</text><text x="52" y="251" class="node-detail">CloudWatch Agent</text>
+      <rect x="285" y="135" width="215" height="155" rx="12" class="node"/><text x="307" y="173" class="node-id">02 / COLLECT</text><text x="307" y="215" class="node-title">CloudWatch Logs</text><text x="307" y="251" class="node-detail">JSON 订阅过滤器</text>
+      <rect x="550" y="135" width="235" height="155" rx="12" class="node lambda-node"/><text x="572" y="173" class="node-id">03 / FORWARD</text><text x="572" y="215" class="node-title">Lambda 转发器</text><text x="572" y="251" class="node-detail">过滤 · 打码 · 资源身份</text>
+      <path d="M235 213H280M500 213H545M785 213H875" class="data-path"/>
+      <rect x="880" y="135" width="225" height="155" rx="12" class="node"/><text x="902" y="173" class="node-id">04 / INGEST</text><text x="902" y="215" class="node-title">CloudWatch Logs</text><text x="902" y="251" class="node-detail">PutLogEvents</text>
+      <rect x="1150" y="135" width="235" height="155" rx="12" class="node"/><text x="1172" y="173" class="node-id">05 / INTEGRATE</text><text x="1172" y="215" class="node-title">CloudWatch Dataset</text><text x="1172" y="251" class="node-detail">Dataset integration</text>
+      <rect x="1430" y="135" width="260" height="155" rx="12" class="node omni-node"/><text x="1452" y="173" class="node-id">06 / EXPLORE</text><text x="1452" y="215" class="node-title">Omni Space</text><text x="1452" y="251" class="node-detail">SQL · 自然语言 · 可视化</text>
+      <path d="M1105 213H1145M1385 213H1425" class="data-path"/>
+      <text x="770" y="335" class="boundary-label">跨分区网络调用</text>
+      <rect x="300" y="407" width="235" height="105" rx="12" class="identity-node"/><text x="322" y="449" class="node-title">中国区 STS</text><text x="322" y="484" class="node-detail">签发短期 JWT</text>
+      <rect x="880" y="407" width="325" height="105" rx="12" class="identity-node"/><text x="902" y="449" class="node-title">Global STS + OIDC 信任</text><text x="902" y="484" class="node-detail">校验 JWT → 目标角色临时凭证</text>
+      <path d="M625 290V375H417V402M535 460H875M1040 407V370H720V295" class="identity-path"/>
+      <text x="600" y="493" class="identity-label">JWT 交换</text><text x="1260" y="446" class="node-title">角色权限约束写入范围</text><text x="1260" y="486" class="node-detail">仅目标日志组前缀</text>
+      <text x="30" y="560" class="zone-sub">出境前处理日志正文</text><text x="875" y="560" class="zone-sub">数据已落地后，由同账号、同区域的 integration 接入 Dataset</text>
+    </svg></div>
+ <aside class="notes">中国区 Agent 先写源日志组。订阅触发 Lambda，处理后的日志用 Global 临时凭证写入目标日志组。Dataset integration 属于目标侧本地配置，和跨分区身份联合无关。Space 查询所在账号、区域的数据。</aside>
+</section>
+<section class="slide" data-title="IAM 跨分区身份联合">
+ <div class="page-head"><p class="kicker">02 / IAM FEDERATION</p><h2>源 STS 签发 JWT，目标 STS 返回临时凭证</h2><p class="subtitle">事先开启源账号出站联合，在 Global 注册来源 issuer 并配置写入角色。</p></div>
+ <div class="content"><div><svg class="sequence" viewBox="0 0 1720 505" role="img" aria-labelledby="fed-title fed-desc">
+      <title id="fed-title">跨分区 IAM 身份联合时序图</title><desc id="fed-desc">Lambda 向中国区 STS 调用 GetWebIdentityToken 获取 JWT，向 Global STS 调用 AssumeRoleWithWebIdentity。Global STS 验证来源 issuer 签名并评估信任条件，返回临时凭证。Lambda 用它调用 Global CloudWatch Logs PutLogEvents。</desc>
+      <defs><marker id="seq-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" class="arrow-fill"/></marker></defs>
+      <rect x="0" y="0" width="390" height="65" rx="12" class="node lambda-node"/><rect x="440" y="0" width="330" height="65" rx="12" class="node"/><rect x="870" y="0" width="370" height="65" rx="12" class="node"/><rect x="1340" y="0" width="380" height="65" rx="12" class="node omni-node"/>
+      <text x="195" y="42" text-anchor="middle" class="node-title">Lambda / 中国区角色</text><text x="605" y="42" text-anchor="middle" class="node-title">中国区 STS</text><text x="1055" y="42" text-anchor="middle" class="node-title">Global STS</text><text x="1530" y="42" text-anchor="middle" class="node-title">Global Logs</text>
+      <path d="M195 75V495M605 75V495M1055 75V495M1530 75V495" class="lifeline"/>
+      <path d="M195 130H600" class="seq-path"/><text x="220" y="112" class="seq-label">1. GetWebIdentityToken</text>
+      <path d="M605 195H200" class="seq-return"/><text x="220" y="179" class="seq-label">2. JWT：aud / sub / source_region</text>
+      <path d="M195 267H1050" class="seq-path"/><text x="220" y="249" class="seq-label">3. AssumeRoleWithWebIdentity（JWT + 目标角色 ARN）</text>
+      <rect x="1090" y="285" width="600" height="62" rx="8" class="verify-box"/><text x="1110" y="324" class="seq-label">验签：来源 issuer / JWKS；授权：角色信任条件</text>
+      <path d="M1055 382H200" class="seq-return"/><text x="220" y="364" class="seq-label">4. 返回目标角色临时凭证</text>
+      <path d="M195 470H1525" class="seq-path"/><text x="220" y="452" class="seq-label">5. 使用临时凭证签名调用 PutLogEvents</text>
+    </svg></div><div class="trust"><div><b>sub</b>中国区 Lambda 执行角色 ARN</div><div><b>aud</b>两侧配置同一 audience</div><div><b>source_region</b>匹配中国区源区域</div></div><p class="reference"><a href="https://aws.amazon.com/cn/blogs/security/simplify-cross-partition-access-with-aws-iam-outbound-identity-federation/" target="_blank" rel="noopener">AWS Security Blog：IAM outbound identity federation ↗</a></p></div>
+ <aside class="notes">Lambda 使用中国区执行角色调用源区域 STS，拿到 JWT，再向 Global STS 调用 AssumeRoleWithWebIdentity。目标 STS 验签并评估角色信任条件，返回临时凭证。JWT 设置为 300 秒；目标会话凭证缓存并在过期前刷新。不需要把 Global 长期访问密钥存入中国区。</aside>
+</section>
+<section class="slide" data-title="配置两侧身份与写入权限">
+ <div class="page-head"><p class="kicker">03 / 配置身份与权限</p><h2>中国区配置源角色，Global 配置 OIDC 信任</h2><p class="subtitle">先在本地 config.local.json 填写账号、区域、角色名与日志组。</p></div>
+ <div class="content rows"><div class="two"><article class="panel"><span class="label">步骤 1 · 中国区管理员</span><h3>出站联合与 Lambda 执行角色</h3><ul><li>开启或复用源账号出站联合。</li><li>允许源角色调用 GetWebIdentityToken。</li><li>限制 audience、ES384、JWT ≤ 300 秒。</li></ul><pre><code>python scripts/configure.py source</code></pre><p class="hint">将 issuer URL、源角色 ARN、audience、源区域提供给 Global 管理员。</p></article><article class="panel"><span class="label">步骤 2 · Global 管理员</span><h3>OIDC provider 与写入角色</h3><ul><li>注册 issuer，加入相同 audience。</li><li>信任策略检查 sub / aud / source_region。</li><li>仅允许创建日志流、写目标日志组。</li></ul><pre><code>python scripts/configure.py target</code></pre><p class="hint">目标日志组提前创建；已有 OIDC provider 只追加 audience。</p></article></div><div class="check"><b>检查</b>源角色与目标信任策略完全对应；Global 写入角色使用 arn:aws，源角色使用 arn:aws-cn。</div></div>
+ <aside class="notes">source 步骤保存 issuer 并生成源角色策略。target 步骤在 Global 创建写入角色和日志组。两位管理员分开操作时只需交换身份配置，不需要传递密钥。角色名、audience 或源区域变化时，需要同步更新信任条件。</aside>
+</section>
+<section class="slide" data-title="部署 Lambda 与 EC2 日志采集">
+ <div class="page-head"><p class="kicker">04 / 部署与采集</p><h2>部署转发器，连接源日志文件</h2><p class="subtitle">部署命令在配置电脑执行；Agent 配置命令在中国区 EC2 执行。</p></div>
+ <div class="content rows"><div class="three"><article class="panel steps-panel"><div><span class="step-number">步骤 3 / Lambda</span><h3>打包 SDK 与处理函数</h3></div><div><p>Python 3.12<br>256 MB / 60 秒<br>环境变量配置两侧区域、日志组、角色与 audience。</p></div><pre><code>python scripts/build_lambda.py
+python scripts/configure.py deploy</code></pre></article><article class="panel steps-panel"><div><span class="step-number">步骤 4 / Logs 订阅</span><h3>JSON 日志触发 Lambda</h3></div><div><p>订阅模式：</p><pre><code>{ $.level = * }</code></pre><p class="hint">Lambda 调用授权限制源账号与源日志组。</p></div><pre><code>python scripts/configure.py subscription</code></pre></article><article class="panel steps-panel"><div><span class="step-number">步骤 5 / EC2 Agent</span><h3>追加文件采集配置</h3></div><div><p>源文件每行一个 JSON。<br>实例角色附加中国区 CloudWatchAgentServerPolicy。</p><p class="hint">日志流使用 {instance_id}。</p></div><pre><code>bash configure-ec2.sh \
+  /path/app.jsonl \
+  /aaa/omni/ec2</code></pre></article></div><div class="check"><b>检查</b>中国区日志组持续有新记录，Lambda 正常触发，Global 目标日志组收到相应日志。</div></div>
+ <aside class="notes">build_lambda 会打入支持新 STS API 的 boto3。subscription 命令在同一行输入 python scripts/configure.py subscription。Agent 用 append-config，保留已有配置。源日志必须有 level 字段；Agent 用户需要文件读取权限。源码与完整命令见 README。</aside>
+</section>
+<section class="slide" data-title="Global 管理员配置 Omni">
+ <div class="page-head"><p class="kicker">05 / GLOBAL OMNI 配置</p><h2>Dataset、Domain、Space 由 Global 管理员配置</h2><p class="subtitle">这是目标区域的数据接入与访问配置，不参与跨分区身份联合。</p></div>
+ <div class="content rows"><div class="two"><article class="panel tint"><span class="label">已有 Omni</span><h3>复用现有 Space 与 integration</h3><ul><li>确认 Space 在目标账号、目标区域。</li><li>检查 Dataset 角色是否覆盖目标日志组。</li><li>已覆盖则无需新增角色或 integration。</li><li>为使用者授予 Space 访问权限。</li></ul><pre><code>python scripts/configure.py dataset</code></pre><small>已有 integration 时，脚本只显示角色供检查，不覆盖原策略。</small></article><article class="panel"><span class="label">新建 Omni</span><h3>通过 Global 控制台配置</h3><ul><li>CloudWatch → Settings → Omni。</li><li>创建 Account domain 与 Space。</li><li>完成角色与 Dataset integration 配置。</li><li>从控制台进入 Space。</li></ul><pre><code>python scripts/configure.py dataset
+python scripts/configure.py omni</code></pre></article></div><div class="check"><b>检查</b>Domain / Space 为 Active；Dataset 角色允许目标日志组的 logs:IntegrateWithDataset。</div></div>
+ <aside class="notes">Global 写入角色与 Dataset 角色分工不同。前者让中国区 Lambda 写入目标日志组，后者让 Global 本地 Logs 接入 Dataset。如果对方已经有 Omni，只检查现有 integration 的权限范围即可。脚本 omni 只适用于需要新建 Space 的情况。</aside>
+</section>
+<section class="slide" data-title="保留中国区资源身份">
+ <div class="page-head"><p class="kicker">06 / 资源识别</p><h2>为日志附上来源账号、区域与 EC2 标识</h2><p class="subtitle">Lambda 根据订阅事件生成 resource，供 Omni 资源发现查询使用。</p></div>
+ <div class="content two"><article class="panel"><h3>来源取值</h3><div class="note-list"><div><b>源账号</b><br>订阅事件中的 owner。</div><div><b>EC2 实例 ID</b><br>Agent 以 {instance_id} 命名的日志流。</div><div><b>源区域</b><br>Lambda 的 SOURCE_REGION。</div><div><b>正文中的 resource</b><br>删除后重新生成，不覆盖采集来源。</div></div></article><article class="panel"><h3>生成的 resource</h3><pre class="code-dark"><code>{
+  "cloud.provider": "aws",
+  "cloud.platform": "aws_ec2",
+  "cloud.account.id": "aaa",
+  "cloud.region": "cn-northwest-1",
+  "cloud.resource_id":
+    "arn:aws-cn:ec2:...:aaa:instance/i-aaa",
+  "host.id": "i-aaa"
+}</code></pre><p class="hint">Settings → Ingestion → AWS → Application<br>应显示源 EC2；ARN 保留 aws-cn 分区。</p></article></div>
+ <aside class="notes">仅配置的源日志组和合法实例 ID 日志流会被补充 EC2 身份。示例 ARN 中省略区域，仅用于说明；实际代码生成完整 ARN。资源出现意味着来源已识别，不等于已经有 Trace 或服务拓扑。</aside>
+</section>
+<section class="slide" data-title="验证与注意事项">
+ <div class="page-head"><p class="kicker">07 / 验证与注意事项</p><h2>逐段确认日志到达，再检查 Omni 查询</h2><p class="subtitle">中国区日志组 → Lambda 运行日志 → Global 日志组 → Omni Explore。</p></div>
+ <div class="content two"><article class="panel"><h3>查询最近 15 分钟的来源日志</h3><pre class="code-dark sql"><code>SELECT `@timestamp`, service,
+       route, status, trace_id, resource
+FROM "logs.default"
+WHERE `@timestamp` BETWEEN
+      NOW() - INTERVAL '15' MINUTE
+      AND NOW()
+ORDER BY `@timestamp` DESC
+LIMIT 20</code></pre><p class="hint">对照两侧 trace_id 与业务字段；检查 resource 中的源区域和实例。</p><pre><code>python scripts/configure.py verify</code></pre></article><article class="panel"><h3>配置时重点检查</h3><div class="note-list"><div><b>IAM：</b>issuer、audience、sub 与源区域一致。</div><div><b>网络：</b>中国区 Lambda 可访问 Global STS 和 Logs；VPC 内检查出站连接。</div><div><b>采集：</b>JSON 行日志带 level，日志流使用实例 ID。</div><div><b>Omni：</b>Dataset 与目标日志组同账号、同区域。</div><div><b>查询：</b>使用 logs.default，明确时间上下界。</div></div><p class="reference">完整步骤、策略、脚本与官方参考见仓库 README。</p></article></div>
+ <aside class="notes">先看各段日志，再看 Omni。Global 有日志但 Omni 查询不到时，重点检查 Dataset integration 范围和时间窗口。故障定位不应只依据资源列表。所有命令和排查项已经按步骤放进 README。</aside>
+</section>
+<footer class="deck-footer"><span>中国区接入 Global CloudWatch Omni · 配置说明</span><span class="slide-number" data-current="1" data-total="8"></span></footer>
+</main>
+<nav class="controls" aria-label="幻灯片控制"><button data-key="ArrowLeft" aria-label="上一页">←</button><button data-key="ArrowRight" aria-label="下一页">→</button><button data-key="f">全屏 F</button><button data-key="o">概览 O</button><button data-key="s">讲者 S</button></nav>
+
+<script>
+(()=>{const d=document.querySelector('.deck');function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);d.style.transform='scale('+s+')';d.style.left=(innerWidth-1920*s)/2+'px';d.style.top=(innerHeight-1080*s)/2+'px'}addEventListener('resize',fit);fit();document.querySelectorAll('[data-key]').forEach(b=>b.addEventListener('click',()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:b.dataset.key,bubbles:true}))));})();
+</script><script>
 /* html-ppt :: runtime.js
  * Keyboard-driven deck runtime. Zero dependencies.
  *
@@ -511,6 +820,13 @@
 
   body.is-dragging-card * { user-select: none !important; }
   body.is-dragging-card iframe { pointer-events: none !important; }
+
+.slide{grid-template-columns:minmax(0,1fr);justify-content:stretch}
+.rows{grid-template-rows:minmax(0,1fr)90px}
+.check{align-self:start}
+.panel p.hint{font-size:23px;line-height:1.65}
+.panel p.reference{font-size:19px;line-height:1.6}
+.sql{font-size:23px;line-height:1.5;padding:23px}
 </style>
 </head>
 <body>
@@ -958,3 +1274,5 @@
     go(idx);
   });
 })();
+
+</script></body></html>
