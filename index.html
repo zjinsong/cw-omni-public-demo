@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<!-- Adapted from html-ppt deck, architecture and code templates; see THIRD-PARTY-NOTICES.txt. -->
+<html lang="zh-CN" data-theme="corporate-clean" data-themes="corporate-clean" data-theme-base="assets/themes/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="中国区 EC2 日志接入 Global CloudWatch Omni：跨分区身份联合、日志转发与资源识别的早期技术 Demo。">
+  <title>中国区日志接入 Global CloudWatch Omni</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='5' width='22' height='22' rx='5' fill='%23087f83'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/base.css">
+  <link rel="stylesheet" id="theme-link" href="assets/themes/corporate-clean.css">
+  <link rel="stylesheet" href="assets/deck.css">
+</head>
+<body>
+<main class="deck" aria-label="CloudWatch Omni 跨分区接入技术演示">
+  <header class="deck-header"><span><b class="brand-mark"></b> CLOUDWATCH OMNI / TECHNICAL DEMO</span><span>PUBLIC EDITION · 2026.11</span></header>
+
+  <section class="slide cover is-active" data-title="中国区日志，接入 Global Omni">
+    <div class="cover-copy">
+      <p class="kicker">AWS CHINA → AWS GLOBAL</p>
+      <h1>中国区日志，<br>接入 <em>Global</em><br>CloudWatch Omni</h1>
+      <p class="lede">跨区域数据接入 · IAM 跨分区身份联合<br>保留应用日志，补齐资源身份。</p>
+      <div class="cover-tags"><span>无长期 Global 访问密钥</span><span>日志在源侧过滤</span><span>早期技术验证</span></div>
+    </div>
+    <div class="cover-map" aria-label="中国区日志通过身份联合和转发接入 Global Omni 的示意图">
+      <div class="map-grid"></div>
+      <div class="region-tag china"><small>SOURCE / aws-cn</small><strong>中国 · 宁夏</strong><span>EC2 + CloudWatch Logs</span></div>
+      <div class="bridge-label"><span>IAM FEDERATION</span><strong>JWT → 临时凭证</strong></div>
+      <div class="bridge-line"><i></i><i></i><i></i></div>
+      <div class="region-tag global"><small>DESTINATION / aws</small><strong>Global · us-east-1</strong><span>CloudWatch Logs + Omni</span></div>
+      <div class="map-caption">身份联合获得访问权限<br>日志转发完成数据接入</div>
+    </div>
+    <aside class="notes"><p>这个 Demo 验证的是<strong>中国区日志如何在 Global Omni 中使用</strong>。应用还运行在中国区，CloudWatch Agent 也继续采集本地文件。我们增加的是一条受控转发链路，把选定的日志送到目标区域，并使用跨分区身份联合获得临时凭证。这里展示的 checkout 请求由模拟生成器产生，但采集、联合、转发和查询链路实际运行。公开材料中的账号和资源名称均为占位符。</p><p>接下来先分清区域与分区的区别。</p></aside>
+  </section>
+
+  <section class="slide" data-title="跨区域使用，先分清两层边界">
+    <p class="kicker">01 / BOUNDARIES</p>
+    <h2>跨区域使用，先分清两层边界</h2>
+    <p class="subtitle">Region 决定数据在哪里；Partition 决定身份信任的边界。</p>
+    <div class="grid g3 boundary-cards">
+      <article class="card"><span class="card-index">01</span><h3>同一分区，跨区域</h3><p>可使用 CloudWatch 的集中化能力，将遥测汇集到选定账号和区域。</p><div class="mini-route">aws / Region A <span>→</span> aws / Region B</div><small>具体能力以支持范围与配置为准</small></article>
+      <article class="card emphasis"><span class="card-index">02</span><h3>中国区 → Global</h3><p><code>aws-cn</code> 与 <code>aws</code> 是独立分区。本 Demo 组合身份联合与日志转发。</p><div class="mini-route">aws-cn <span>→</span> aws</div><small>凭证与数据传输分别处理</small></article>
+      <article class="card"><span class="card-index">03</span><h3>Omni 在目标区域查询</h3><p>Space 对应所在账号与区域的数据。源日志先进入 Global，再接入 Dataset。</p><div class="mini-route">Logs <span>→</span> Dataset <span>→</span> Space</div><small>Omni 不会自行汇聚跨区数据</small></article>
+    </div>
+    <div class="takeaway"><b>本 Demo 的落点</b><span>源：cn-northwest-1 / 账号 aaa</span><span class="arrow-inline">→</span><span>目标：us-east-1 / 账号 bbbb</span></div>
+    <a class="source-link" href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch-omni.html" target="_blank" rel="noopener">参考：CloudWatch Omni · Space 与集中化边界 ↗</a>
+    <aside class="notes"><p>跨区域和跨分区需要分开说明。<strong>同一分区</strong>的集中化可以使用 CloudWatch 已有能力，但中国区与 Global 还有独立的 IAM 边界，不能直接用中国区凭证调用 Global API。本方案把两个问题拆开：先通过联合获取目标分区凭证，再由 Lambda 转发数据。Omni Space 在目标账号和区域查询已经到达的数据，它不会因为获得身份信任就自动读取中国区日志。</p><p>下面看完整的数据路径。</p></aside>
+  </section>
+
+  <section class="slide" data-title="整体架构：采集、转发、查询">
+    <p class="kicker">02 / END-TO-END ARCHITECTURE</p>
+    <h2>采集留在中国区，查询落在 Global</h2>
+    <p class="subtitle">实线表示日志流；虚线表示临时凭证获取。</p>
+    <svg class="architecture" viewBox="0 0 1720 610" role="img" aria-labelledby="arch-title arch-desc">
+      <title id="arch-title">中国区 EC2 到 Global CloudWatch Omni 的整体架构</title><desc id="arch-desc">中国区 EC2 文件由 CloudWatch Agent 采集，进入中国区日志组，经订阅触发 Lambda。Lambda 过滤、打码并补齐资源身份，获取跨分区临时凭证，写入 Global 日志组。Dataset integration 将日志送入 Dataset，再由 Omni Space 查询。</desc>
+      <defs><marker id="data-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="arrow-fill"/></marker><marker id="identity-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" class="identity-fill"/></marker></defs>
+      <rect x="0" y="0" width="815" height="590" rx="18" class="zone china-zone"/><rect x="845" y="0" width="875" height="590" rx="18" class="zone global-zone"/>
+      <text x="30" y="45" class="zone-label">AWS 中国 / aws-cn</text><text x="30" y="78" class="zone-sub">cn-northwest-1 · 账号 aaa</text><text x="875" y="45" class="zone-label">AWS Global / aws</text><text x="875" y="78" class="zone-sub">us-east-1 · 账号 bbbb</text>
+      <rect x="30" y="135" width="205" height="155" rx="12" class="node"/><text x="52" y="173" class="node-id">01 / SOURCE</text><text x="52" y="215" class="node-title">EC2 日志文件</text><text x="52" y="251" class="node-detail">CloudWatch Agent</text>
+      <rect x="285" y="135" width="215" height="155" rx="12" class="node"/><text x="307" y="173" class="node-id">02 / COLLECT</text><text x="307" y="215" class="node-title">CloudWatch Logs</text><text x="307" y="251" class="node-detail">JSON 订阅过滤器</text>
+      <rect x="550" y="135" width="235" height="155" rx="12" class="node lambda-node"/><text x="572" y="173" class="node-id">03 / FORWARD</text><text x="572" y="215" class="node-title">Lambda 转发器</text><text x="572" y="251" class="node-detail">过滤 · 打码 · 资源身份</text>
+      <path d="M235 213H280M500 213H545M785 213H875" class="data-path"/>
+      <rect x="880" y="135" width="225" height="155" rx="12" class="node"/><text x="902" y="173" class="node-id">04 / INGEST</text><text x="902" y="215" class="node-title">CloudWatch Logs</text><text x="902" y="251" class="node-detail">PutLogEvents</text>
+      <rect x="1150" y="135" width="235" height="155" rx="12" class="node"/><text x="1172" y="173" class="node-id">05 / INTEGRATE</text><text x="1172" y="215" class="node-title">CloudWatch Dataset</text><text x="1172" y="251" class="node-detail">Dataset integration</text>
+      <rect x="1430" y="135" width="260" height="155" rx="12" class="node omni-node"/><text x="1452" y="173" class="node-id">06 / EXPLORE</text><text x="1452" y="215" class="node-title">Omni Space</text><text x="1452" y="251" class="node-detail">SQL · 自然语言 · 可视化</text>
+      <path d="M1105 213H1145M1385 213H1425" class="data-path"/>
+      <text x="770" y="335" class="boundary-label">跨分区网络调用</text>
+      <rect x="300" y="407" width="235" height="105" rx="12" class="identity-node"/><text x="322" y="449" class="node-title">中国区 STS</text><text x="322" y="484" class="node-detail">签发短期 JWT</text>
+      <rect x="880" y="407" width="325" height="105" rx="12" class="identity-node"/><text x="902" y="449" class="node-title">Global STS + OIDC 信任</text><text x="902" y="484" class="node-detail">校验 JWT → 目标角色临时凭证</text>
+      <path d="M625 290V375H417V402M535 460H875M1040 407V370H720V295" class="identity-path"/>
+      <text x="600" y="493" class="identity-label">JWT 交换</text><text x="1260" y="446" class="node-title">角色权限约束写入范围</text><text x="1260" y="486" class="node-detail">仅目标日志组前缀</text>
+      <text x="30" y="560" class="zone-sub">出境前处理日志正文</text><text x="875" y="560" class="zone-sub">数据已落地后，由同账号、同区域的 integration 接入 Dataset</text>
+    </svg>
+    <aside class="notes"><p>从左往右看，EC2 本地文件先由 Agent 送入宁夏日志组。订阅过滤器触发<strong>中国区 Lambda</strong>，它完成字段过滤、字符串打码和资源身份补充，然后用临时凭证写 Global 日志组。目标侧 Dataset integration 再把允许的日志组接入 Dataset，Omni 查询其中的数据。底部虚线只是凭证获取路径，真正的数据传输走上面的实线。两个阶段都需要正常的网络连通性。</p><p>下一页展开虚线中的联合过程。</p></aside>
+  </section>
+
+  <section class="slide" data-title="IAM Federation：JWT 换目标角色临时凭证">
+    <p class="kicker">03 / IAM OUTBOUND IDENTITY FEDERATION</p>
+    <h2>用源身份签发 JWT，换取目标角色临时凭证</h2>
+    <p class="subtitle">中国区执行角色发起调用；Global STS 根据 OIDC 与角色信任策略授权。</p>
+    <svg class="sequence" viewBox="0 0 1720 505" role="img" aria-labelledby="fed-title fed-desc">
+      <title id="fed-title">跨分区 IAM 身份联合时序图</title><desc id="fed-desc">Lambda 向中国区 STS 调用 GetWebIdentityToken 获取 JWT，向 Global STS 调用 AssumeRoleWithWebIdentity。Global STS 验证来源 issuer 签名并评估信任条件，返回临时凭证。Lambda 用它调用 Global CloudWatch Logs PutLogEvents。</desc>
+      <defs><marker id="seq-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" class="arrow-fill"/></marker></defs>
+      <rect x="0" y="0" width="390" height="65" rx="12" class="node lambda-node"/><rect x="440" y="0" width="330" height="65" rx="12" class="node"/><rect x="870" y="0" width="370" height="65" rx="12" class="node"/><rect x="1340" y="0" width="380" height="65" rx="12" class="node omni-node"/>
+      <text x="195" y="42" text-anchor="middle" class="node-title">Lambda / 中国区角色</text><text x="605" y="42" text-anchor="middle" class="node-title">中国区 STS</text><text x="1055" y="42" text-anchor="middle" class="node-title">Global STS</text><text x="1530" y="42" text-anchor="middle" class="node-title">Global Logs</text>
+      <path d="M195 75V495M605 75V495M1055 75V495M1530 75V495" class="lifeline"/>
+      <path d="M195 130H600" class="seq-path"/><text x="220" y="112" class="seq-label">1. GetWebIdentityToken</text>
+      <path d="M605 195H200" class="seq-return"/><text x="220" y="179" class="seq-label">2. JWT：aud / sub / source_region</text>
+      <path d="M195 267H1050" class="seq-path"/><text x="220" y="249" class="seq-label">3. AssumeRoleWithWebIdentity（JWT + 目标角色 ARN）</text>
+      <rect x="1090" y="285" width="600" height="62" rx="8" class="verify-box"/><text x="1110" y="324" class="seq-label">验签：来源 issuer / JWKS；授权：角色信任条件</text>
+      <path d="M1055 382H200" class="seq-return"/><text x="220" y="364" class="seq-label">4. 返回目标角色临时凭证</text>
+      <path d="M195 470H1525" class="seq-path"/><text x="220" y="452" class="seq-label">5. 使用临时凭证签名调用 PutLogEvents</text>
+    </svg>
+    <div class="federation-strip"><span><b>事先配置</b>源账号开启出站联合；目标账号注册来源 OIDC issuer</span><span><b>本 Demo</b>JWT ≤ 300 秒 · ES384 · 凭证到期前刷新</span></div>
+    <a class="source-link" href="https://aws.amazon.com/blogs/security/simplify-cross-partition-access-with-aws-iam-outbound-identity-federation/" target="_blank" rel="noopener">参考：AWS Security Blog · IAM outbound identity federation ↗</a>
+    <aside class="notes"><p><strong>中国区凭证不能直接用于 Global API</strong>。Lambda 先用自身执行角色向源 STS 请求短期 JWT，再把 JWT 和目标角色 ARN 交给 Global STS。目标侧通过来源 issuer 的公开密钥验签，并检查受众、主体和来源区域等信任条件。通过后返回目标角色的临时凭证，Lambda 才能写目标日志组。源侧 JWT 与目标角色凭证是两种不同的凭证，寿命也不同。</p><p>联合解决访问授权；日志仍由转发器主动发送。</p></aside>
+  </section>
+
+  <section class="slide" data-title="转发实现：四步处理日志">
+    <p class="kicker">04 / FORWARDER IMPLEMENTATION</p>
+    <h2>Lambda 把日志变成可控的跨区输入</h2>
+    <p class="subtitle">Python 转发器处理订阅批次，沿用现有 CloudWatch Agent 采集方式。</p>
+    <div class="implementation">
+      <div class="steps">
+        <article><span>1</span><div><h3>解码与筛选</h3><p>解压订阅批次；只接受 JSON 对象。</p></div></article>
+        <article><span>2</span><div><h3>白名单与打码</h3><p>保留指定字段；字符串打码；长度限制。</p></div></article>
+        <article><span>3</span><div><h3>补充资源身份</h3><p>根据来源账号、区域与实例日志流生成。</p></div></article>
+        <article><span>4</span><div><h3>获取凭证并写入</h3><p>缓存临时凭证；按时间排序后批量写 Logs。</p></div></article>
+      </div>
+      <div class="code-card"><div class="code-heading"><span>核心调用 / Python 示意</span><span class="code-dot"></span></div><pre><code><span class="comment"># 中国区：使用执行角色</span>
+token = source_sts.get_web_identity_token(
+    Audience=["aaa-demo"],
+    SigningAlgorithm="ES384",
+    DurationSeconds=300,
+)["WebIdentityToken"]
+<span class="comment"># Global：JWT 换目标角色会话</span>
+creds = global_sts.assume_role_with_web_identity(
+    RoleArn=DEST_ROLE_ARN,
+    RoleSessionName="bbbb-forwarder",
+    WebIdentityToken=token,
+)["Credentials"]
+<span class="comment"># 用 creds 建立 Global Logs 客户端</span>
+dest_logs.put_log_events(...)</code></pre></div>
+    </div>
+    <div class="takeaway compact"><b>实现约束</b><span>只删除 / 打码正文中的指定模式，不能替代完整的数据分类与治理。</span></div>
+    <aside class="notes"><p>转发器的职责可以拆成四步。先把订阅批次解压，再拒绝非 JSON 对象；接着只保留白名单字段，并对字符串里的指定敏感模式打码。第三步补上采集来源的资源信息，最后取得或复用 Global 临时凭证写入日志组。右侧是核心 API 的调用示意，省略了客户端初始化和异常处理。过滤规则需要随真实日志格式调整，当前 Demo 的正则匹配并不覆盖所有敏感信息。</p><p>资源身份为什么要补，下一页给一个例子。</p></aside>
+  </section>
+
+  <section class="slide" data-title="资源身份：让 Omni 知道日志来自哪里">
+    <p class="kicker">05 / RESOURCE IDENTITY</p>
+    <h2>业务字段描述事件，资源字段描述来源</h2>
+    <p class="subtitle">日志能被查询，与资源能被识别，是两个独立的验证点。</p>
+    <div class="resource-layout">
+      <div class="resource-left"><article class="card"><span class="small-label">业务日志</span><h3>发生了什么？</h3><p><code>service</code> / <code>route</code> / <code>status</code><br><code>latency_ms</code> / <code>msg</code></p></article><div class="merge-arrow">＋</div><article class="card emphasis"><span class="small-label">Lambda 补充</span><h3>来自哪里？</h3><p>订阅事件 <code>owner</code> + 实例日志流<br>+ 源区域配置</p></article></div>
+      <div class="code-card resource-code"><div class="code-heading"><span>转发后的日志 / 公开示意</span><span class="code-dot"></span></div><pre><code>{
+  "service": "checkout", "route": "/api/pay", "status": 502,
+  "resource": {
+    "cloud.provider": "aws",
+    "cloud.platform": "aws_ec2",
+    "cloud.account.id": "aaa",
+    "cloud.region": "cn-northwest-1",
+    "cloud.resource_id":
+      "arn:aws-cn:ec2:cn-northwest-1:aaa:instance/i-aaa",
+    "host.id": "i-aaa"
+  }
+}</code></pre><p class="code-foot">aaa / bbbb 为占位符；示例 ARN 不能直接用于部署。</p></div>
+    </div>
+    <div class="takeaway compact"><b>可见结果</b><span>Ingestion → AWS → Application 可识别来源 EC2；身份仍指向中国区。</span></div>
+    <aside class="notes"><p>原来的日志已经能在 Dataset 中查询，但资源列表为空，因为资源发现查询还需要 cloud.provider、cloud.platform 和资源标识等字段。我们在 Lambda 里根据订阅事件的来源账号、实例日志流和区域配置补齐它们，并保留中国区 ARN。日志正文里自行提供的 resource 不直接透传。<strong>这依赖 Agent 用实例 ID 命名日志流</strong>；其他来源要采用相应映射。这里只识别来源，不会凭空产生调用链或主机指标。</p><p>下面看两侧权限分别怎么收敛。</p></aside>
+  </section>
+
+  <section class="slide" data-title="配置落点与权限边界">
+    <p class="kicker">06 / SETUP & ACCESS CONTROL</p>
+    <h2>两侧配置，三道权限边界</h2>
+    <p class="subtitle">身份信任、日志写入、Dataset 接入分别配置。</p>
+    <div class="access-table" role="table" aria-label="配置和权限边界">
+      <div class="access-row table-head" role="row"><span role="columnheader">位置 / 角色</span><span role="columnheader">关键配置</span><span role="columnheader">控制范围</span></div>
+      <div class="access-row" role="row"><div role="cell"><b>中国区 · 源角色</b><small>Lambda 执行角色</small></div><div role="cell"><code>sts:GetWebIdentityToken</code><small>限制 audience、签名算法和 JWT 时长</small></div><div role="cell">谁可以申请出站身份令牌</div></div>
+      <div class="access-row" role="row"><div role="cell"><b>Global · 写入角色</b><small>OIDC provider + 角色策略</small></div><div role="cell"><code>sub + aud + source_region</code><small>仅允许来源角色；仅可创建流 / 写指定日志组</small></div><div role="cell">谁能换取凭证，凭证能写哪里</div></div>
+      <div class="access-row" role="row"><div role="cell"><b>Global · Dataset 角色</b><small>Dataset integration</small></div><div role="cell"><code>logs:IntegrateWithDataset</code><small>仅放行 /bbbb/demo/*；另授 cloudwatch:PutRecords</small></div><div role="cell">哪些落地日志进入 Omni Dataset</div></div>
+    </div>
+    <div class="setup-bottom"><article><span>01</span><b>源侧</b><p>EC2 Agent → 日志组 → Lambda 订阅</p></article><article><span>02</span><b>联合</b><p>开启出站联合 → 注册 issuer → 配置角色</p></article><article><span>03</span><b>目标侧</b><p>日志组 → integration → Domain / Space</p></article></div>
+    <a class="source-link" href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-send-telemetry.html" target="_blank" rel="noopener">参考：Dataset integration 的角色与接入范围 ↗</a>
+    <aside class="notes"><p>权限分三层看。源角色只需要获取规定 audience 和时长的令牌，并写自己的运行日志。Global 写入角色的信任策略检查来源，权限策略再限制能够操作的目标日志组。Dataset integration 使用另一个角色，单独决定哪些日志组可以进入 Dataset。Space 的访问角色与人员授权也要在目标侧配置。这样可以分别调整传输、数据接入和用户访问，而不用扩大一个角色的全部权限。</p><p>最后用一页说明当前能够展示的效果与范围。</p></aside>
+  </section>
+
+  <section class="slide closing" data-title="早期 Demo：验证接入与日志分析">
+    <p class="kicker">07 / CURRENT DEMO & NEXT STEPS</p>
+    <h2>先验证接入，再逐步扩展可观测性</h2>
+    <p class="subtitle">当前重点：跨分区临时身份 + 持续日志转发 + Omni 查询与资源识别。</p>
+    <div class="demo-flow"><article><span>01</span><h3>看来源</h3><p>Ingestion 显示中国区 EC2<br>日志保留源账号与区域</p></article><b>→</b><article><span>02</span><h3>查日志</h3><p>Explore 查询 <code>logs.default</code><br>按接口统计错误与延迟</p></article><b>→</b><article><span>03</span><h3>看变化</h3><p>简短切换模拟故障与恢复<br>观察 502 与版本事件</p></article></div>
+    <div class="grid g2 scope-grid"><article><h3>本次已验证</h3><p>模拟业务日志经实际 EC2 采集链路持续到达 Global；<br>联合凭证可用，资源身份可识别，SQL 可查询。</p></article><article><h3>后续工程化</h3><p>真实业务日志适配、批次拆分、重试与去重、运行监控；<br>接入 Trace / Metrics 后再扩展拓扑与关联分析。</p></article></div>
+    <div class="closing-line">身份联合解决访问授权。日志转发完成数据接入。</div>
+    <div class="references"><b>官方参考</b><a href="https://aws.amazon.com/cn/blogs/security/simplify-cross-partition-access-with-aws-iam-outbound-identity-federation/" target="_blank" rel="noopener">IAM Federation ↗</a><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch-omni.html" target="_blank" rel="noopener">Omni 概览 ↗</a><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-send-telemetry.html" target="_blank" rel="noopener">接入与 Dataset ↗</a><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-sql-query-reference.html" target="_blank" rel="noopener">SQL 查询 ↗</a></div>
+    <aside class="notes"><p>现场只需要展示三个点：看到中国区 EC2 来源、查询日志、观察故障切换后的错误变化。请求是模拟数据，跨分区链路是真实的。现阶段不把它描述为完整生产方案，也不承诺仅靠日志就有服务拓扑。后续可以适配真实业务日志，完善传输可靠性与运行监控，再接入 Trace 和 Metrics。目标是先把身份和数据链路验证清楚，再按客户需要扩展。</p><p><strong>给客户的关键结论：</strong>源服务保持在中国区，通过临时身份把选定日志接入 Global Omni。</p></aside>
+  </section>
+
+  <footer class="deck-footer"><span>EARLY TECHNICAL DEMO · 所有账号与资源标识均为示意</span><span class="slide-number" data-current="1" data-total="8"></span></footer>
+</main>
+<nav class="deck-controls" aria-label="幻灯片控制"><button type="button" data-key="ArrowLeft" aria-label="上一页">←</button><button type="button" data-key="ArrowRight" aria-label="下一页">→</button><span>方向键翻页</span><button type="button" data-key="f" aria-label="全屏">全屏 F</button><button type="button" data-key="o" aria-label="页面概览">概览 O</button><button type="button" data-key="s" aria-label="演讲者视图">讲者 S</button></nav>
+<script src="assets/fit.js"></script>
+<script src="assets/runtime.js"></script>
+</body>
+</html>
