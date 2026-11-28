@@ -1,0 +1,9 @@
+# Failed request percentage: native delta service metrics.
+100 *
+(sum(sum_over_time({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.aws/xray/span-metrics", "@resource.service.name"="checkout", "@resource.service.namespace"="omni-demo", "status.code"="ERROR"}[5m])) or vector(0))
+/
+sum(sum_over_time({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.aws/xray/span-metrics", "@resource.service.name"="checkout", "@resource.service.namespace"="omni-demo"}[5m]))
+
+# P99 request latency in milliseconds.
+1000 * histogram_quantile(0.99,
+  sum(sum_over_time({"traces.span.metrics.duration", "@instrumentation.@name"="cloudwatch.aws/xray/span-metrics", "@resource.service.name"="checkout", "@resource.service.namespace"="omni-demo"}[5m])))

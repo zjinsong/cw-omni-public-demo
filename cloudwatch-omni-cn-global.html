@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 -->
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>中国区接入 Global CloudWatch Omni · 架构与部署</title><link rel="icon" href="data:,"><style>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>中国区接入 Global CloudWatch Omni · 架构、部署与排障</title><link rel="icon" href="data:,"><style>
 /* html-ppt :: base.css — reset + shared tokens + layout primitives */
 /* Default tokens. Themes in assets/themes/*.css override the :root block. */
 :root {
@@ -224,6 +224,23 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 .deployment-checks>div{background:var(--surface-2);padding:13px 22px;border-left:3px solid var(--accent)}
 .deployment-checks b{color:var(--accent);margin-right:15px}
 
+
+.incident-page{display:grid;grid-template-rows:1fr 155px;gap:26px}
+.phase-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.phase-card{background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:32px 36px;display:flex;flex-direction:column;gap:18px}
+.phase-card h3{font-size:32px;margin:0}.phase-card .phase-number{font-size:76px;line-height:1.1;font-weight:650;letter-spacing:-3px}
+.phase-card .phase-number small{font-size:25px;letter-spacing:0;font-weight:400;margin-left:12px;color:var(--text-2)}
+.phase-card p{font-size:27px;line-height:1.7;margin:0}.phase-card.fault{border-color:#c56b44;background:#fff5ee}.phase-card.fault .phase-number{color:#a44723}
+.phase-card .phase-status{margin-top:auto;padding-top:20px;border-top:1px solid var(--border-strong);font-size:25px;color:var(--text-2)}
+.incident-fact{background:var(--surface-2);border-left:4px solid var(--accent);padding:24px 30px;font-size:26px;line-height:1.65}
+.incident-fact b{color:var(--accent)}.incident-fact code{font-size:24px}
+.investigation-page{display:grid;grid-template-rows:315px 1fr;gap:28px}
+.evidence-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.evidence-card{border:1px solid var(--border-strong);border-radius:14px;padding:28px;background:var(--surface)}
+.evidence-card .step{color:var(--accent);font-size:23px;font-weight:600}.evidence-card h3{font-size:31px;margin:18px 0}.evidence-card p{font-size:26px;line-height:1.65;margin:0}
+.ai-query{background:var(--surface-2);padding:27px 32px;border-radius:14px;display:grid;grid-template-columns:280px 1fr;gap:32px;align-items:start}
+.ai-query h3{font-size:30px;margin:0 0 16px}.ai-query p{font-size:26px;line-height:1.75;margin:0}.ai-query .verified{font-size:24px;color:var(--accent);margin-top:16px}
+
 </style></head><body>
 
 
@@ -283,10 +300,29 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
  <article class="panel"><span class="label">中国区管理员</span><h3>采集与转发</h3><ol><li>开启出站联合，授权 Lambda 执行角色获取 JWT。</li><li>部署转发函数，配置目标区域、日志组、角色 ARN 和 audience。</li><li>Logs / Trace 使用订阅；指标先在中国区汇总，再由定时任务读取。</li></ol><div class="deployment-tag">应用仅连接中国区；Lambda 统一过滤</div></article>
  <article class="panel"><span class="label">Global 管理员</span><h3>身份信任与遥测写入</h3><ol><li>注册源 issuer 为 OIDC provider，并配置相同 audience。</li><li>创建写入角色，限定源角色、受众与来源区域。</li><li>创建目标日志组；授权 Logs 写入和 Trace / Metric OTLP 接收。</li></ol><div class="deployment-tag">中国区不保存 Global 长期访问密钥</div></article>
  <article class="panel tint"><span class="label">Global 管理员</span><h3>Omni 数据接入</h3><ol><li>复用已有 Domain 与 Space；未开通时先完成目标区域配置。</li><li>启用 Transaction Search 与 OTel enrichment，配置 Dataset 接入。</li><li>授予 Space 访问权限；验证日志、链路及 Services 服务指标。</li></ol><div class="deployment-tag">Dataset 角色属于 Global 本地配置</div></article>
- </div><div class="deployment-checks"><div><b>验证</b>校验 Trace ID、请求 / 错误数和延迟桶；在 Omni 验证三类数据。</div><div><b>注意</b>仅 Lambda 访问 Global；指标等待完整分钟窗口；保留来源区域与资源标识。</div></div></div>
+ </div><div class="deployment-checks"><div><b>排障演示</b>注入支付延迟 → Services 错误率 → 失败 Trace → 同 ID 原因日志 → 恢复验证。</div><div><b>注意</b>仅 Lambda 访问 Global；指标等待完整分钟窗口；保留来源区域与资源标识。</div></div></div>
  <aside class="notes">已有 Omni 时无需为跨分区转发重新创建 Dataset 角色，只需要检查现有执行角色是否覆盖目标日志组。资源身份由 Lambda 根据订阅来源与实例日志流生成。完整命令、策略和官方资料在仓库部署文档中。</aside>
 </section>
-<footer class="deck-footer"><span>中国区接入 Global CloudWatch Omni</span><span class="slide-number" data-current="1" data-total="3"></span></footer>
+<section class="slide" data-title="故障场景与恢复">
+ <div class="page-head"><p class="kicker">04 / 故障场景</p><h2>支付处理超时：正常、故障、恢复</h2><p class="subtitle">每阶段向四个路由发送 160 次真实 HTTP 请求；仅支付处理注入延迟。</p></div>
+ <div class="content incident-page"><div class="phase-grid">
+ <article class="phase-card"><span class="label">BASELINE / 正常</span><h3>四个操作均成功</h3><div class="phase-number">0<small>/ 160 请求失败</small></div><p>支付处理约 25ms<br>支付请求 40 次，全部成功</p><div class="phase-status">HTTP 200 · OK Span</div></article>
+ <article class="phase-card fault"><span class="label">INCIDENT / 延迟注入</span><h3>错误集中在支付操作</h3><div class="phase-number">40<small>/ 160 请求失败</small></div><p>支付处理约 300ms<br>其他三个操作保持正常</p><div class="phase-status">HTTP 502 · ERROR Span</div></article>
+ <article class="phase-card"><span class="label">RECOVERY / 撤销注入</span><h3>支付处理恢复</h3><div class="phase-number">0<small>/ 160 请求失败</small></div><p>支付处理回到约 25ms<br>支付请求 40 次，全部成功</p><div class="phase-status">HTTP 200 · OK Span</div></article>
+ </div><div class="incident-fact"><b>原因：</b>应用内部处理延迟超过 200ms 预算，记录 <code>PAYMENT_DEADLINE_EXCEEDED</code>。<br>日志、Span 与指标来自同一次请求；三个阶段保持同一应用版本。</div></div>
+ <aside class="notes">这组数字来自三个连续完整分钟的实测，每分钟四个路由各四十次请求。故障只在应用内部支付处理中增加延迟，没有连接外部支付系统。应用根据实际耗时判断是否超过二百毫秒预算。撤销注入后，响应和链路立即恢复；Services 的滚动窗口需要等待故障数据移出。</aside>
+</section>
+<section class="slide" data-title="关联排障与 AI">
+ <div class="page-head"><p class="kicker">05 / 关联排障</p><h2>从服务异常，追到具体请求与原因日志</h2><p class="subtitle">用相同时间范围、服务标识与 Trace ID，串起指标、链路和日志。</p></div>
+ <div class="content investigation-page"><div class="evidence-grid">
+ <article class="evidence-card"><span class="step">01 → SERVICES</span><h3>定位异常操作</h3><p>故障分钟总错误率 25%。<br>错误集中在<br>POST /api/pay。</p></article>
+ <article class="evidence-card"><span class="step">02 → TRACE</span><h3>打开失败请求</h3><p>选择 ERROR Span。<br>确认 HTTP 502，<br>实际耗时约 300ms。</p></article>
+ <article class="evidence-card"><span class="step">03 → LOGS</span><h3>核对同一 Trace ID</h3><p>原因日志记录：<br>200ms 预算超限，<br>受控延迟注入。</p></article>
+ <article class="evidence-card"><span class="step">04 → RECOVERY</span><h3>检查恢复窗口</h3><p>支付请求 40 次，<br>0 错误、约 25ms。<br>再核对服务趋势。</p></article>
+ </div><div class="ai-query"><div><h3>Omni AI 辅助排查</h3><p>以实际查询结果<br>支持原因判断。</p></div><div><p>“比较故障前后四个操作的请求数、错误率和延迟；找一个失败 Trace，用相同 Trace ID 查询日志，并检查是否恢复。”</p><p class="verified">本次实测：已完成按分钟与操作对比、Trace / 日志关联，并确认预算超限和恢复。</p></div></div></div>
+ <aside class="notes">演示从 Services 的错误率和延迟开始，再查询失败链路，使用相同 Trace ID 查到超时日志。Omni AI 已执行了这组查询并核对三个分钟的数据。根因限定为日志和测量证据支持的应用内部受控延迟，不推断不存在的外部依赖。服务 Health 还受请求量门槛与滚动窗口影响，不能用瞬时标签代替恢复窗口对账。</aside>
+</section>
+<footer class="deck-footer"><span>中国区接入 Global CloudWatch Omni</span><span class="slide-number" data-current="1" data-total="5"></span></footer>
 </main>
 <nav class="controls" aria-label="幻灯片控制"><button data-key="ArrowLeft" aria-label="上一页">←</button><button data-key="ArrowRight" aria-label="下一页">→</button><button data-key="f">全屏 F</button><button data-key="o">概览 O</button><button data-key="s">讲者 S</button></nav>
 

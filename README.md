@@ -2,7 +2,7 @@
 
 通过 CloudWatch Logs 订阅与 Lambda，将中国区 EC2 日志写入 Global CloudWatch Logs，再接入目标区域的 Omni。Trace 与 Metrics 的扩展路径见 [遥测接入配置](docs/telemetry.md)。Lambda 使用 IAM 出站身份联合获取目标角色临时凭证，无需配置 Global 长期访问密钥。
 
-[三页 HTML 演示稿](cloudwatch-omni-cn-global.html) · [参数模板](config.example.json) · [转发器源码](lambda/handler.py)
+[故障排查演示](docs/incident-demo.md) · [HTML 演示稿](cloudwatch-omni-cn-global.html) · [参数模板](config.example.json) · [转发器源码](lambda/handler.py)
 
 ## 架构流程
 
