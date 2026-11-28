@@ -15,13 +15,13 @@
 <rect x="270" y="224" width="230" height="101" rx="10" class="box"/><text x="288" y="262" class="title">中国区 Logs</text><text x="288" y="298" class="detail">OTLP JSON</text>
 <rect x="540" y="224" width="255" height="101" rx="10" class="box"/><text x="558" y="262" class="title">中国区 Lambda</text><text x="558" y="298" class="detail">结构校验 / 白名单</text>
 <rect x="885" y="224" width="245" height="101" rx="10" class="box"/><text x="903" y="262" class="title">OTLP Traces</text><text x="903" y="298" class="detail">Transaction Search</text>
-<rect x="1210" y="224" width="480" height="101" rx="10" class="box"/><text x="1228" y="262" class="title">Dataset → Omni</text><text x="1228" y="298" class="detail">Trace / Services</text>
+<rect x="1210" y="224" width="480" height="101" rx="10" class="box"/><text x="1228" y="262" class="title">Dataset → Omni</text><text x="1228" y="298" class="detail">Trace / Services · 原生服务指标</text>
 <path d="M230 274H265M500 274H535M795 274H880M1130 274H1205" class="arrow"/>
 <rect x="25" y="356" width="205" height="101" rx="10" class="box"/><text x="43" y="394" class="title">Metrics</text><text x="43" y="430" class="detail">请求数 / 延迟桶</text>
 <rect x="270" y="356" width="230" height="101" rx="10" class="box"/><text x="288" y="394" class="title">中国区 Metrics</text><text x="288" y="430" class="detail">分钟统计</text>
 <rect x="540" y="356" width="255" height="101" rx="10" class="box"/><text x="558" y="394" class="title">中国区 Lambda</text><text x="558" y="430" class="detail">定时拉取 / 白名单</text>
 <rect x="885" y="356" width="245" height="101" rx="10" class="box"/><text x="903" y="394" class="title">OTLP Metrics</text><text x="903" y="430" class="detail">Span metrics</text>
-<rect x="1210" y="356" width="480" height="101" rx="10" class="box"/><text x="1228" y="394" class="title">Omni 直接查询</text><text x="1228" y="430" class="detail">PromQL / RED</text>
+<rect x="1210" y="356" width="480" height="101" rx="10" class="box"/><text x="1228" y="394" class="title">Omni 直接查询</text><text x="1228" y="430" class="detail">PromQL · 中国区指标对账</text>
 <path d="M230 406H265M500 406H535M795 406H880M1130 406H1205" class="arrow"/>
 <rect x="25" y="516" width="1670" height="68" rx="10" fill="#fff" stroke="#295ca0" stroke-dasharray="7 4"/>
 <text x="48" y="557" class="title">Lambda：源 STS 签发 JWT → Global STS 验证 OIDC 信任 → 临时凭证 + SigV4 写入</text></svg>

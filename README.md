@@ -26,19 +26,23 @@ flowchart LR
         OIDC["来源 OIDC provider"] -.-> GSTS["Global STS"]
         ROLE["Global 日志写入角色"] -.->|"信任与权限策略"| GSTS
         GLOG["Global 日志组"] --> INTEGRATION["Dataset integration"]
+        SPANS["Global aws/spans"] --> INTEGRATION
+        SPANS --> RED["原生 span metrics"]
+        METRICS["Global CloudWatch Metrics"] --> OMNI
+        RED -->|"Services Health"| OMNI
         INTEGRATION --> DATASET["CloudWatch Dataset"]
         DATASET --> OMNI["Omni Space"]
     end
     FN -.->|"AssumeRoleWithWebIdentity"| GSTS
     GSTS -.->|"角色临时凭证"| FN
     FN -->|"过滤、打码、资源标识 · PutLogEvents"| GLOG
-    FN -->|"SigV4 OTLP Traces"| SPANS["Global aws/spans"]
-    SPANS --> INTEGRATION
-    FN -->|"SigV4 OTLP Metrics"| METRICS["Global CloudWatch Metrics"]
-    METRICS --> OMNI
+    FN -->|"SigV4 OTLP Traces"| SPANS
+    FN -->|"SigV4 OTLP Metrics"| METRICS
 ```
 
 </details>
+
+Global 从过滤后的 Trace 派生 Services 服务指标；中国区汇总后转发的 Metrics 用于独立查询与对账。两组指标按 instrumentation scope 区分，查询时不混加。
 
 实线为遥测路径，虚线为身份与授权路径。日志与 Trace 经 Dataset integration 接入；Metrics 由 Omni 直接查询。Dataset integration、Domain 和 Space 均在 Global 目标账号、目标区域配置；它们不参与跨分区身份联合。
 

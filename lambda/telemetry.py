@@ -32,7 +32,8 @@ NET = Config(connect_timeout=5, read_timeout=15, retries={'max_attempts':1})
 def resource(owner, instance):
     return {'attributes': [{'key': k, 'value': {'stringValue': v}} for k, v in {
         'service.name': POLICY['service'], 'service.namespace': POLICY['namespace'],
-        'deployment.environment.name': POLICY['environment'], 'cloud.provider': 'aws',
+        'deployment.environment.name': POLICY['environment'],
+        'deployment.environment': POLICY['environment'], 'cloud.provider': 'aws',
         'cloud.platform': 'aws_ec2', 'cloud.account.id': owner,
         'cloud.region': REGION, 'host.id': instance,
         'cloud.resource_id': f'arn:aws-cn:ec2:{REGION}:{owner}:instance/{instance}',
@@ -65,8 +66,7 @@ def sanitize(document, owner, instance):
                     'endTimeUnixNano': str(end), 'status': {'code': 2 if code >= 500 else 1},
                     'attributes': [{'key': k, 'value': v} for k, v in {
                         'http.route': {'stringValue': route}, 'http.request.method': {'stringValue': method},
-                        'http.response.status_code': {'intValue': str(code)},
-                        'aws.otel.span.metrics.schema': {'stringValue':'v1'}}.items()]})
+                        'http.response.status_code': {'intValue': str(code)}}.items()]})
     if not 1 <= len(result) <= 100:
         raise ValueError('invalid batch size')
     return {'resourceSpans': [{'resource': resource(owner, instance), 'scopeSpans': [

@@ -1,10 +1,13 @@
 # Requests over five minutes (cumulative counter).
-sum(increase({"traces.span.metrics.calls", "@resource.service.name"="checkout", "service.name"="checkout"}[5m]))
+sum(increase({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m]))
 
 # Error count in the same window.
-sum(increase({"traces.span.metrics.calls", "@resource.service.name"="checkout", "service.name"="checkout", "status.code"="ERROR"}[5m]))
+sum(increase({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout", "status.code"="ERROR"}[5m]))
 
 # Mean latency in seconds, weighted by actual request count.
-sum(histogram_sum(rate({"traces.span.metrics.duration", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
+sum(histogram_sum(rate({"traces.span.metrics.duration", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
 /
-sum(histogram_count(rate({"traces.span.metrics.duration", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
+sum(histogram_count(rate({"traces.span.metrics.duration", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
+
+# Native service requests from forwarded traces (delta; Services uses this scope).
+sum(sum_over_time({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.aws/xray/span-metrics", "@resource.service.name"="checkout"}[5m]))

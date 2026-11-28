@@ -27,12 +27,14 @@ class TelemetryTest(unittest.TestCase):
                 document=json.loads((Path(folder)/'trace').read_text())
             span=document['resourceSpans'][0]['scopeSpans'][0]['spans'][0]
             span['attributes'].append({'key':'http.request.header.authorization','value':{'stringValue':'secret'}})
+            span['attributes'].append({'key':'aws.otel.span.metrics.schema','value':{'stringValue':'v1'}})
             document['resourceSpans'][0]['resource']['attributes'].append({'key':'cloud.account.id','value':{'stringValue':'forged'}})
             result=bridge.sanitize(document,'123456789012','i-'+'a'*17)
             clean=result['resourceSpans'][0]['scopeSpans'][0]['spans'][0]
             self.assertEqual(clean['traceId'],rec['trace_id'])
             self.assertEqual(int(clean['endTimeUnixNano'])-int(clean['startTimeUnixNano']),301_200_000)
             self.assertEqual(clean['status']['code'],2)
+            self.assertNotIn('aws.otel.span.metrics.schema', {a['key'] for a in clean['attributes']})
             self.assertNotIn('secret',json.dumps(result)); self.assertNotIn('forged',json.dumps(result))
             data=producer.metric_data({'time':end/1e9,'route':'/api/pay','status':502,'latency':301.2})
             self.assertEqual([d.get('Value') for d in data[:2]],[1,1])

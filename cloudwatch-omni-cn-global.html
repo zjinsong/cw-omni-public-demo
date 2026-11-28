@@ -248,13 +248,13 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 <rect x="270" y="224" width="230" height="101" rx="10" class="box"/><text x="288" y="262" class="title">中国区 Logs</text><text x="288" y="298" class="detail">OTLP JSON</text>
 <rect x="540" y="224" width="255" height="101" rx="10" class="box"/><text x="558" y="262" class="title">中国区 Lambda</text><text x="558" y="298" class="detail">结构校验 / 白名单</text>
 <rect x="885" y="224" width="245" height="101" rx="10" class="box"/><text x="903" y="262" class="title">OTLP Traces</text><text x="903" y="298" class="detail">Transaction Search</text>
-<rect x="1210" y="224" width="480" height="101" rx="10" class="box"/><text x="1228" y="262" class="title">Dataset → Omni</text><text x="1228" y="298" class="detail">Trace / Services</text>
+<rect x="1210" y="224" width="480" height="101" rx="10" class="box"/><text x="1228" y="262" class="title">Dataset → Omni</text><text x="1228" y="298" class="detail">Trace / Services · 原生服务指标</text>
 <path d="M230 274H265M500 274H535M795 274H880M1130 274H1205" class="arrow"/>
 <rect x="25" y="356" width="205" height="101" rx="10" class="box"/><text x="43" y="394" class="title">Metrics</text><text x="43" y="430" class="detail">请求数 / 延迟桶</text>
 <rect x="270" y="356" width="230" height="101" rx="10" class="box"/><text x="288" y="394" class="title">中国区 Metrics</text><text x="288" y="430" class="detail">分钟统计</text>
 <rect x="540" y="356" width="255" height="101" rx="10" class="box"/><text x="558" y="394" class="title">中国区 Lambda</text><text x="558" y="430" class="detail">定时拉取 / 白名单</text>
 <rect x="885" y="356" width="245" height="101" rx="10" class="box"/><text x="903" y="394" class="title">OTLP Metrics</text><text x="903" y="430" class="detail">Span metrics</text>
-<rect x="1210" y="356" width="480" height="101" rx="10" class="box"/><text x="1228" y="394" class="title">Omni 直接查询</text><text x="1228" y="430" class="detail">PromQL / RED</text>
+<rect x="1210" y="356" width="480" height="101" rx="10" class="box"/><text x="1228" y="394" class="title">Omni 直接查询</text><text x="1228" y="430" class="detail">PromQL · 中国区指标对账</text>
 <path d="M230 406H265M500 406H535M795 406H880M1130 406H1205" class="arrow"/>
 <rect x="25" y="516" width="1670" height="68" rx="10" fill="#fff" stroke="#295ca0" stroke-dasharray="7 4"/>
 <text x="48" y="557" class="title">Lambda：源 STS 签发 JWT → Global STS 验证 OIDC 信任 → 临时凭证 + SigV4 写入</text></svg></div><div class="architecture-summary"><div><b>源端采集</b><span>应用 → 中国区 Logs / Metrics</span></div><div><b>跨分区写入</b><span>Lambda 联合身份 → Logs / OTLP</span></div><div><b>目标端查询</b><span>日志与链路经 Dataset；指标直接查询</span></div></div></div>
@@ -282,7 +282,7 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
  <div class="content deployment-page"><div class="three deployment-columns">
  <article class="panel"><span class="label">中国区管理员</span><h3>采集与转发</h3><ol><li>开启出站联合，授权 Lambda 执行角色获取 JWT。</li><li>部署转发函数，配置目标区域、日志组、角色 ARN 和 audience。</li><li>Logs / Trace 使用订阅；指标先在中国区汇总，再由定时任务读取。</li></ol><div class="deployment-tag">应用仅连接中国区；Lambda 统一过滤</div></article>
  <article class="panel"><span class="label">Global 管理员</span><h3>身份信任与遥测写入</h3><ol><li>注册源 issuer 为 OIDC provider，并配置相同 audience。</li><li>创建写入角色，限定源角色、受众与来源区域。</li><li>创建目标日志组；授权 Logs 写入和 Trace / Metric OTLP 接收。</li></ol><div class="deployment-tag">中国区不保存 Global 长期访问密钥</div></article>
- <article class="panel tint"><span class="label">Global 管理员</span><h3>Omni 数据接入</h3><ol><li>复用已有 Domain 与 Space；未开通时先完成目标区域配置。</li><li>启用 Transaction Search；Dataset 权限覆盖日志组与 aws/spans。</li><li>授予 Space 访问权限；查询日志、链路与服务指标。</li></ol><div class="deployment-tag">Dataset 角色属于 Global 本地配置</div></article>
+ <article class="panel tint"><span class="label">Global 管理员</span><h3>Omni 数据接入</h3><ol><li>复用已有 Domain 与 Space；未开通时先完成目标区域配置。</li><li>启用 Transaction Search 与 OTel enrichment，配置 Dataset 接入。</li><li>授予 Space 访问权限；验证日志、链路及 Services 服务指标。</li></ol><div class="deployment-tag">Dataset 角色属于 Global 本地配置</div></article>
  </div><div class="deployment-checks"><div><b>验证</b>校验 Trace ID、请求 / 错误数和延迟桶；在 Omni 验证三类数据。</div><div><b>注意</b>仅 Lambda 访问 Global；指标等待完整分钟窗口；保留来源区域与资源标识。</div></div></div>
  <aside class="notes">已有 Omni 时无需为跨分区转发重新创建 Dataset 角色，只需要检查现有执行角色是否覆盖目标日志组。资源身份由 Lambda 根据订阅来源与实例日志流生成。完整命令、策略和官方资料在仓库部署文档中。</aside>
 </section>

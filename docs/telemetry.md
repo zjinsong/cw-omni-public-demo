@@ -10,7 +10,7 @@
 
 ## 1. 应用生成关联数据
 
-为每个实际 HTTP 请求记录 SERVER Span，保留 Trace ID、Span ID、起止时间、HTTP 方法、路由模板和响应状态。访问日志携带相同 Trace ID。统一设置 `service.name`、`service.namespace`、`deployment.environment.name`。
+为每个实际 HTTP 请求记录 SERVER Span，保留 Trace ID、Span ID、起止时间、HTTP 方法、路由模板和响应状态。访问日志携带相同 Trace ID。统一设置 `service.name`、`service.namespace`、`deployment.environment.name`；接收端兼容字段 `deployment.environment` 使用相同值。
 
 日志转发器在 `resource.attributes` 中补齐相同服务身份，原有扁平资源字段继续保留。通过 `SERVICE_NAME`、`SERVICE_NAMESPACE`、`SERVICE_ENVIRONMENT` 配置，值必须与遥测白名单一致。
 
@@ -44,6 +44,17 @@
 }
 ```
 
+先完成 Global Omni 默认的指标接收配置，确认 OTel enrichment 为 `Running`。本示例实测关闭该配置后，OTLP 指标仍可查询，但 Services 的 metrics metadata 会消失。已有配置为 Running 时保留其筛选范围，不覆盖。
+
+```bash
+# 使用 boto3 >= 1.44.13；脚本先保存原状态，已开启时不修改。
+python scripts/enable_global_metrics.py --profile target-global --region us-east-1
+aws cloudwatch get-otel-enrichment --profile target-global --region us-east-1
+# Status: Running
+```
+
+参考脚本默认仅启用 AWS/EC2 CPUUtilization 的原生指标 enrichment，不附带资源标签；已有筛选配置会保留。这个接收端配置不改变中国区应用指标的白名单。部署后检查 Services 的请求数、错误率和 Health。
+
 在 **Global 接收区域**开启 Transaction Search，配置 X-Ray 向 `aws/spans` 和 `/aws/application-signals/data` 写入的资源策略。按照[官方 API 步骤](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Enable-TransactionSearch.html)完成设置后验证：
 
 ```bash
@@ -64,16 +75,24 @@ aws xray get-trace-segment-destination --profile target-global --region us-east-
 
 Trace 白名单保留结构字段和批准的 HTTP 属性，不复制 header、cookie、请求体、query 或任意异常文本。资源身份根据受信任的源账号、区域和实例配置生成。检查 HTTP 响应及 OTLP `partialSuccess`，存在拒收时重试。
 
-指标使用 CloudWatch OTel 插件的 span metrics 契约：
+中国区汇总后转发的指标采用兼容 CloudWatch OTel 插件的 span metrics 契约：
 
 - scope：`cloudwatch.plugin.otel.span_metrics`。
 - `traces.span.metrics.calls`：cumulative Sum，单位 `{call}`。
 - `traces.span.metrics.duration`：cumulative Histogram，单位 `s`。
 - resource 包含服务身份；datapoint 包含 `span.name`、`span.kind`、`status.code` 和批准的 HTTP 属性。
 
-为兼容服务指标关联，datapoint 同时写入固定的 `service.name`。服务身份以转发配置为准，不接受正文覆盖。累计计数和累计直方图必须持久化，并设置稳定的累计起始时间；函数重启不清零。
+datapoint 同时写入固定的 `service.name`，供转发指标查询筛选。服务身份以转发配置为准，不接受正文覆盖。累计计数和累计直方图必须持久化，并设置稳定的累计起始时间；函数重启不清零。
 
 请求数和桶计数使用中国区 CloudWatch 的 `Sum`，延迟保留 Sum / SampleCount。毫秒转换为秒；保留真实桶计数，不用平均值重建分布。Trace 事件使用稳定事件 ID 记录投递状态；指标使用水位、互斥租约与固定重试载荷。至少一次投递及确认超时仍可能导致重复。
+
+### Services 的服务指标
+
+Global 根据经过白名单过滤的 Trace 生成原生服务指标，scope 为 `cloudwatch.aws/xray/span-metrics`。这组指标用于 Services 的请求数、错误率、延迟与 Health；中国区 CloudWatch 汇总后经 OTLP 转发的累计指标用于独立查询和对账。
+
+自定义 Trace 转发器不添加 `aws.otel.span.metrics.schema`。该标记用于 SDK span metrics；手动添加会影响云端原生 span metrics 的生成。本示例保持 Global OTel enrichment 为 Running，并移除手动添加的 SDK 标记后，Services 能识别请求数与耗时指标。
+
+两组指标名称相同，查询必须指定 scope；不能将原生 delta 指标与转发的 cumulative 指标相加。原生指标由已转发的 Span 生成，若 Trace 采样或丢弃，请求统计也会受影响；需要全量统计时，保留中国区汇总指标独立对账。
 
 ## 5. 验收
 
@@ -100,10 +119,18 @@ LIMIT 100
 累计请求数趋势示例：
 
 ```promql
-sum(increase({"traces.span.metrics.calls", "@resource.service.name"="checkout"}[5m]))
+sum(increase({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m]))
 ```
 
 错误请求数增加 `"status.code"="ERROR"` 过滤。固定窗口验收使用窗口两端累计值之差；`increase` 可能进行边界外推，不用于逐条精确对账。Metrics 不经过 Dataset integration。
+
+查看 Services 使用的原生请求数：
+
+```promql
+sum(sum_over_time({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.aws/xray/span-metrics", "@resource.service.name"="checkout"}[5m]))
+```
+
+部署后等待新数据进入 Context Graph，在 Services 刷新当前时间范围；样本不足时 Health 仍可显示 No data。
 
 ## 参考
 
