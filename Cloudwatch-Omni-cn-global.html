@@ -241,6 +241,15 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 .ai-query{background:var(--surface-2);padding:27px 32px;border-radius:14px;display:grid;grid-template-columns:280px 1fr;gap:32px;align-items:start}
 .ai-query h3{font-size:30px;margin:0 0 16px}.ai-query p{font-size:26px;line-height:1.75;margin:0}.ai-query .verified{font-size:24px;color:var(--accent);margin-top:16px}
 
+
+/* Presentation typography: consistent sizes for peer explanatory text. */
+.architecture-summary>div,.architecture-summary b,.trust>div,.trust b,
+.identity-foot,.deployment-columns li,.deployment-tag,.deployment-checks,
+.phase-card p,.phase-card .phase-status,.incident-fact,.incident-fact code,
+.evidence-card p,.ai-query p,.ai-query .verified{font-size:25px;line-height:1.65}
+.deployment-columns h3,.evidence-card h3,.ai-query h3{font-size:30px;line-height:1.4}
+.architecture-page svg .title,.architecture-page svg .detail{font-size:25px}
+.ai-query .verified{color:var(--text-2)}
 </style></head><body>
 
 
@@ -267,14 +276,14 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 <rect x="885" y="224" width="245" height="101" rx="10" class="box"/><text x="903" y="262" class="title">OTLP Traces</text><text x="903" y="298" class="detail">Transaction Search</text>
 <rect x="1210" y="224" width="480" height="101" rx="10" class="box"/><text x="1228" y="262" class="title">Dataset → Omni</text><text x="1228" y="298" class="detail">Trace / Services · 原生服务指标</text>
 <path d="M230 274H265M500 274H535M795 274H880M1130 274H1205" class="arrow"/>
-<rect x="25" y="356" width="205" height="101" rx="10" class="box"/><text x="43" y="394" class="title">Metrics</text><text x="43" y="430" class="detail">ADOT 自动直方图</text>
+<rect x="25" y="356" width="205" height="101" rx="10" class="box"/><text x="43" y="394" class="title">Metrics</text><text x="43" y="430" class="detail">ADOT 耗时指标</text>
 <rect x="270" y="356" width="230" height="101" rx="10" class="box"/><text x="288" y="394" class="title">中国区 Logs</text><text x="288" y="430" class="detail">OTLP JSON · 订阅</text>
 <rect x="540" y="356" width="255" height="101" rx="10" class="box"/><text x="558" y="394" class="title">遥测 Lambda</text><text x="558" y="430" class="detail">订阅触发 / 白名单</text>
 <rect x="885" y="356" width="245" height="101" rx="10" class="box"/><text x="903" y="394" class="title">OTLP Metrics</text><text x="903" y="430" class="detail">HTTP 耗时直方图</text>
 <rect x="1210" y="356" width="480" height="101" rx="10" class="box"/><text x="1228" y="394" class="title">Omni 直接查询</text><text x="1228" y="430" class="detail">PromQL · 自动采集指标</text>
 <path d="M230 406H265M500 406H535M795 406H880M1130 406H1205" class="arrow"/>
 <rect x="25" y="516" width="1670" height="68" rx="10" fill="#fff" stroke="#295ca0" stroke-dasharray="7 4"/>
-<text x="48" y="557" class="title">Lambda：源 STS 签发 JWT → Global STS 验证 OIDC 信任 → 临时凭证 + SigV4 写入</text></svg></div><div class="architecture-summary"><div><b>源端采集</b><span>ADOT → 本机适配器 → Logs</span></div><div><b>跨分区写入</b><span>Lambda 联合身份 → Logs / OTLP</span></div><div><b>目标端查询</b><span>日志与链路经 Dataset；指标直接查询</span></div></div></div>
+<text x="48" y="557" class="title">Lambda：源 STS 签发 JWT → Global STS 验证 OIDC 信任 → 临时凭证 + SigV4 写入</text></svg></div><div class="architecture-summary"><div><b>源端采集</b><span>ADOT 自动埋点，经本机适配器写入 Logs。</span></div><div><b>跨分区写入</b><span>Lambda 通过身份联合写入 Logs / OTLP。</span></div><div><b>目标端查询</b><span>日志与链路接入 Dataset，指标使用 PromQL。</span></div></div></div>
  <aside class="notes">EC2 应用在中国区产生访问日志、请求 Span 和服务指标。Logs 与 Trace 进入源日志组，通过订阅触发 Lambda；Metrics 在中国区 CloudWatch 汇总，Lambda 定时拉取完整OTLP JSON · 订阅。Lambda 按白名单重建遥测，使用联合临时凭证向 Global 写入。日志与 Trace 经 Dataset integration 接入 Omni，指标由 Omni 直接查询。</aside>
 </section>
 <section class="slide" data-title="IAM 联合原理">
@@ -300,7 +309,7 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
  <article class="panel"><span class="label">中国区管理员</span><h3>采集与转发</h3><ol><li>开启出站联合，授权 Lambda 执行角色获取 JWT。</li><li>部署日志与遥测两个 Lambda，配置目标区域、角色 ARN 和 audience。</li><li>ADOT 自动采集；Trace / Metrics 经本机 OTLP 适配器、Agent 和日志订阅转发。</li></ol><div class="deployment-tag">应用仅连接中国区；Lambda 统一过滤</div></article>
  <article class="panel"><span class="label">Global 管理员</span><h3>身份信任与遥测写入</h3><ol><li>注册源 issuer 为 OIDC provider，并配置相同 audience。</li><li>创建写入角色，限定源角色、受众与来源区域。</li><li>创建目标日志组；授权 Logs 写入和 Trace / Metric OTLP 接收。</li></ol><div class="deployment-tag">中国区不保存 Global 长期访问密钥</div></article>
  <article class="panel tint"><span class="label">Global 管理员</span><h3>Omni 数据接入</h3><ol><li>复用已有 Domain 与 Space；未开通时先完成目标区域配置。</li><li>启用 Transaction Search 与 OTel enrichment，配置 Dataset 接入。</li><li>授予 Space 访问权限；验证日志、链路及 Services 服务指标。</li></ol><div class="deployment-tag">Dataset 角色属于 Global 本地配置</div></article>
- </div><div class="deployment-checks"><div><b>排障演示</b>注入支付延迟 → Services 错误率 → 失败 Trace → 同 ID 原因日志 → 恢复验证。</div><div><b>注意</b>仅 Lambda 访问 Global；SDK 每 10 秒自动导出指标；无需定时拉取。</div></div></div>
+ </div><div class="deployment-checks"><div><b>验证流程</b>服务指标 → 失败 Trace → 同 ID 业务日志 → 恢复窗口。</div><div><b>配置建议</b>由 Lambda 使用临时凭证写入 Global；指标通过 OTLP 自动导出和订阅转发。</div></div></div>
  <aside class="notes">已有 Omni 时无需为跨分区转发重新创建 Dataset 角色，只需要检查现有执行角色是否覆盖目标日志组。资源身份由 Lambda 根据订阅来源与实例日志流生成。完整命令、策略和官方资料在仓库部署文档中。</aside>
 </section>
 <section class="slide" data-title="故障场景与恢复">
@@ -313,13 +322,13 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
  <aside class="notes">这组数字来自三个连续完整分钟的实测，每分钟四个路由各四十次请求。故障只在应用内部支付处理中增加延迟，没有连接外部支付系统。应用根据实际耗时判断是否超过二百毫秒预算。撤销注入后，响应和链路立即恢复；Services 的滚动窗口需要等待故障数据移出。</aside>
 </section>
 <section class="slide" data-title="关联排障与 AI">
- <div class="page-head"><p class="kicker">05 / 关联排障</p><h2>从服务异常，追到具体请求与原因日志</h2><p class="subtitle">用相同时间范围、服务标识与 Trace ID，串起指标、链路和日志。</p></div>
+ <div class="page-head"><p class="kicker">05 / 关联排障</p><h2>服务异常定位与关联分析</h2><p class="subtitle">统一时间范围与资源标识，通过 Trace ID 关联指标、链路和日志。</p></div>
  <div class="content investigation-page"><div class="evidence-grid">
  <article class="evidence-card"><span class="step">01 → SERVICES</span><h3>定位异常操作</h3><p>故障分钟总错误率 25%。<br>错误集中在<br>POST /api/pay。</p></article>
  <article class="evidence-card"><span class="step">02 → TRACE</span><h3>打开失败请求</h3><p>选择 ERROR Span。<br>确认 HTTP 502，<br>实际耗时约 300ms。</p></article>
  <article class="evidence-card"><span class="step">03 → LOGS</span><h3>核对同一 Trace ID</h3><p>原因日志记录：<br>200ms 预算超限，<br>受控延迟注入。</p></article>
  <article class="evidence-card"><span class="step">04 → RECOVERY</span><h3>检查恢复窗口</h3><p>支付请求 40 次，<br>0 错误、约 25ms。<br>再核对服务趋势。</p></article>
- </div><div class="ai-query"><div><h3>Omni AI 辅助排查</h3><p>以实际查询结果<br>支持原因判断。</p></div><div><p>“比较故障前后四个操作的请求数、错误率和延迟；找一个失败 Trace，用相同 Trace ID 查询日志，并检查是否恢复。”</p><p class="verified">本次实测：已完成按分钟与操作对比、Trace / 日志关联，并确认预算超限和恢复。</p></div></div></div>
+ </div><div class="ai-query"><div><h3>使用最佳实践</h3><p>统一查询条件，<br>核对原始数据。</p></div><div><p>按账号、区域、环境和服务限定查询范围；对比故障前后的请求量、错误率和延迟，通过 Trace ID 核对失败请求与业务日志。</p><p class="verified">根据原始数据验证 AI 分析结论。恢复验证应覆盖完整统计窗口，并考虑采集延迟、采样和遥测缺失。</p></div></div></div>
  <aside class="notes">演示从 Services 的错误率和延迟开始，再查询失败链路，使用相同 Trace ID 查到超时日志。Omni AI 已执行了这组查询并核对三个分钟的数据。根因限定为日志和测量证据支持的应用内部受控延迟，不推断不存在的外部依赖。服务 Health 还受请求量门槛与滚动窗口影响，不能用瞬时标签代替恢复窗口对账。</aside>
 </section>
 <footer class="deck-footer"><span>中国区接入 Global CloudWatch Omni</span><span class="slide-number" data-current="1" data-total="5"></span></footer>
