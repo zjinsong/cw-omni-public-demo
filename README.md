@@ -8,6 +8,13 @@
 
 ![中国区日志接入 Global CloudWatch Omni 架构流程图](docs/images/architecture.svg)
 
+### IAM / STS 跨分区身份认证
+
+![IAM STS 跨分区身份认证流程图](docs/images/identity-federation.svg)
+
+两个转发 Lambda 均使用中国区执行角色调用 `GetWebIdentityToken`，取得 JWT 后向 Global STS 调用 `AssumeRoleWithWebIdentity`。Global 校验来源 issuer 签名及 `sub`、`aud`、`source_region` 信任条件，返回目标角色临时凭证；Lambda 使用临时凭证签名写入 Logs / OTLP，无需保存 Global 长期密钥。
+
+
 <details>
 <summary>查看可编辑流程图</summary>
 
