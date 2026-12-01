@@ -1,13 +1,13 @@
-# Requests over five minutes (cumulative counter).
-sum(increase({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m]))
+# SDK cumulative request count since this process started (not a window total).
+sum(histogram_count({"http.server.request.duration", "@instrumentation.@name"="opentelemetry.instrumentation.flask", "@resource.service.name"="checkout"}))
 
-# Error count in the same window.
-sum(increase({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout", "status.code"="ERROR"}[5m]))
+# SDK cumulative HTTP 5xx count.
+sum(histogram_count({"http.server.request.duration", "@instrumentation.@name"="opentelemetry.instrumentation.flask", "@resource.service.name"="checkout", "http.response.status_code"=~"5.."})) or vector(0)
 
-# Mean latency in seconds, weighted by actual request count.
-sum(histogram_sum(rate({"traces.span.metrics.duration", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
+# SDK mean duration since process start, in seconds.
+sum(histogram_sum({"http.server.request.duration", "@instrumentation.@name"="opentelemetry.instrumentation.flask", "@resource.service.name"="checkout"}))
 /
-sum(histogram_count(rate({"traces.span.metrics.duration", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m])))
+sum(histogram_count({"http.server.request.duration", "@instrumentation.@name"="opentelemetry.instrumentation.flask", "@resource.service.name"="checkout"}))
 
-# Native service requests from forwarded traces (delta; Services uses this scope).
+# Services uses separate native delta metrics derived from traces. Do not add them to SDK counts.
 sum(sum_over_time({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.aws/xray/span-metrics", "@resource.service.name"="checkout"}[5m]))

@@ -1,141 +1,93 @@
-# 增加 Trace 与 Metrics
+# ADOT 自动埋点与跨分区 OTLP
 
-应用在中国区产生三类遥测，由中国区 Lambda 统一过滤和跨分区转发。EC2 不获取 Global 凭证，也不直接访问 Global OTLP 端点。原有 IAM 出站身份联合继续复用。
+checkout 使用 Flask，由 ADOT Python 的 `opentelemetry-instrument` 自动生成 HTTP SERVER Span 和请求耗时直方图。应用只读取当前 Span 的 Trace ID 关联业务日志，不手工创建 Span、不调用 PutMetricData。
 
-| 信号 | 中国区 | Lambda 处理 | Global / Omni |
+## 数据路径
+
+| 信号 | 中国区 | 跨分区 | Global / Omni |
 |---|---|---|---|
-| Logs | Agent → 源日志组 | 字段白名单、打码、可信资源身份 | 目标日志组 → Dataset → 日志查询 |
-| Traces | 请求 Span → 源 Trace 日志组 | 校验 ID / 时间 / HTTP 属性，重建 OTLP | OTLP Traces → `aws/spans` → Dataset → Trace / Services |
-| Metrics | 应用指标 → CloudWatch Metrics | 定时读取完整分钟统计，按维度白名单重建 OTLP | OTLP Metrics → CloudWatch Metrics → Omni PromQL |
+| Logs | 访问日志 → CloudWatch Agent → 日志组 | 日志 Lambda：字段白名单、打码 | 目标日志组 → Dataset → SQL |
+| Traces | ADOT → 本机 OTLP 适配器 → traces.log → Agent → Trace 日志组 | 遥测 Lambda：结构校验、资源身份重建 | X-Ray OTLP → aws/spans → Dataset → Trace / Services |
+| Metrics | ADOT 每10秒导出 → 本机适配器 → otlp-metrics.log → Agent → Metric 日志组 | 同一遥测 Lambda：直方图与维度白名单 | Metrics OTLP → CloudWatch → Omni PromQL |
 
-## 1. 应用生成关联数据
+两个 Lambda 均通过 `GetWebIdentityToken → AssumeRoleWithWebIdentity` 获取 Global 临时凭证；EC2 不获取 Global 凭证。Trace / Metrics 均由日志订阅触发转发，不需要 EventBridge 定时调用 GetMetricData。
 
-为每个实际 HTTP 请求记录 SERVER Span，保留 Trace ID、Span ID、起止时间、HTTP 方法、路由模板和响应状态。访问日志携带相同 Trace ID。统一设置 `service.name`、`service.namespace`、`deployment.environment.name`；接收端兼容字段 `deployment.environment` 使用相同值。
+## 1. 安装与启动
 
-日志转发器在 `resource.attributes` 中补齐相同服务身份，原有扁平资源字段继续保留。通过 `SERVICE_NAME`、`SERVICE_NAMESPACE`、`SERVICE_ENVIRONMENT` 配置，值必须与遥测白名单一致。
+先按 [README](../README.md) 完成日志基础链路和两个分区的身份配置。
 
-中国区指标保存请求数、错误数、延迟 Sum / SampleCount 和直方图桶；仅使用服务、路由模板和状态码等有限维度。Trace ID、用户 ID、原始 URL 不作为指标维度。
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r examples/checkout/requirements-adot.txt
+```
 
-转发参考代码：[telemetry.py](../lambda/telemetry.py)；白名单：[telemetry-policy.json](../lambda/telemetry-policy.json)。打包执行 `python scripts/build_telemetry.py`，产物 `build/telemetry.zip`，Lambda handler 为 `telemetry.lambda_handler`。
+示例使用 ADOT Python 0.24.0、OpenTelemetry 1.45.2、Flask instrumentation 0.66b2。配置见 [adot.env](../examples/checkout/adot.env)：AWS distro/configurator、100%采样、loopback OTLP/HTTP protobuf、10秒指标导出，以及 cumulative 显式桶直方图。服务标识为 checkout / omni-demo / demo。
 
-实际 HTTP 服务示例：[checkout](../examples/checkout/)。默认监听本机 3000；设置 `OMNI_DEMO_LOG`、`OMNI_TRACE_FILE`、`OMNI_METRIC_QUEUE`、`OMNI_DEMO_STATE` 为本地路径后执行 `python examples/checkout/web_service.py`。本地预览设置 `OMNI_EXPORT_METRICS=0`；中国区 EC2 使用实例角色上报指标。应用的指标命名空间须与 Lambda 的 `SOURCE_METRIC_NAMESPACE` 一致。
+确保运行用户可写 `/var/log/omni-demo`；也可通过 `OMNI_DEMO_LOG`、`OMNI_TRACE_FILE`、`OMNI_OTLP_METRIC_FILE` 指定其他路径并同步 Agent 配置。在两个终端或两个 systemd 服务中分别启动：
 
-## 2. 配置中国区采集与触发
+```bash
+.venv/bin/python examples/checkout/otlp_receiver.py
+```
 
-在现有 CloudWatch Agent 配置上追加 Trace 文件采集。每行保存一个 OTLP JSON 请求，写入专用源日志组；日志流使用实例 ID。给该日志组配置订阅，触发独立的遥测 Lambda。
+```bash
+set -a
+. examples/checkout/adot.env
+set +a
+PORT=3300 .venv/bin/opentelemetry-instrument .venv/bin/python examples/checkout/auto_app.py
+```
 
-应用角色只需中国区 `cloudwatch:PutMetricData`，使用 `cloudwatch:namespace` 条件限定指标命名空间。指标先进入本地持久队列，再后台批量上报。
+支持 GET `/api/cart`、`/api/item`，POST `/api/order`、`/api/pay`；SDK 自动记录 HTTP 请求生命周期、状态与耗时。
 
-为遥测 Lambda 配置每分钟 EventBridge 调度，授予中国区 `cloudwatch:GetMetricData` 和状态存储权限。读取分钟结束后三分钟的统计；通过水位避免每次重发最近几分钟。原有日志订阅和转发器保持独立。
+[otlp_receiver.py](../examples/checkout/otlp_receiver.py) 是本项目的协议适配器，**不是官方 ADOT Collector**。它监听 `127.0.0.1:4318`，将 OTLP protobuf 转为 JSONL，先落盘再确认接收，并将 Trace/Span ID 转为 OTLP JSON 要求的十六进制。只转存 Flask HTTP 耗时指标。应配置日志轮转和磁盘监控；SDK、本机接收端、日志订阅的重试边界不同，不承诺 exactly-once。
 
-参考函数使用 DynamoDB 按需表，字符串分区键 `id`，TTL 属性 `expires`；执行角色只需该表的 GetItem / PutItem / UpdateItem。配置环境变量：`SOURCE_ACCOUNT`、`SOURCE_INSTANCE`、`SOURCE_REGION`、`SOURCE_TRACE_LOG_GROUP`、`SOURCE_METRIC_NAMESPACE`、`STATE_TABLE`、`DEST_REGION`、`DEST_ROLE_ARN`、`AUDIENCE`。限定 Lambda 并发数为 2；保留指标互斥租约。
+## 2. 中国区采集与遥测 Lambda
 
-参考代码读取 Calls / Duration / DurationBucket。Calls 使用 Sum；Duration 使用 Sum 和 SampleCount；DurationBucket 增加 `BucketIndex` 维度，范围 0–16。延迟桶边界为 2、4、6、8、10、50、100、200、400、800、1000、1400、2000、5000、10000、15000ms，其余进入 +Inf 桶。新增路由或状态码需同步修改白名单和应用上报维度。
-
-## 3. 配置 Global 接收
-
-在原 Global 写入角色追加 Trace / Metric 接收权限：
+在现有 CloudWatch Agent 配置中追加以下采集项，保留业务日志配置：
 
 ```json
-{
-  "Effect": "Allow",
-  "Action": ["xray:PutTraceSegments", "xray:PutTelemetryRecords", "cloudwatch:PutMetricData"],
-  "Resource": "*"
-}
+{"logs":{"logs_collected":{"files":{"collect_list":[
+  {"file_path":"/var/log/omni-demo/traces.log","log_group_name":"/omni/source/traces","log_stream_name":"{instance_id}"},
+  {"file_path":"/var/log/omni-demo/otlp-metrics.log","log_group_name":"/omni/source/otlp-metrics","log_stream_name":"{instance_id}"}
+]}}}}
 ```
 
-先完成 Global Omni 默认的指标接收配置，确认 OTel enrichment 为 `Running`。本示例实测关闭该配置后，OTLP 指标仍可查询，但 Services 的 metrics metadata 会消失。已有配置为 Running 时保留其筛选范围，不覆盖。
+独立遥测函数入口为 `telemetry.lambda_handler`；[源码](../lambda/telemetry.py)、[白名单](../lambda/telemetry-policy.json)。执行 `python scripts/build_telemetry.py` 得到 `build/telemetry.zip`。README 的 `configure.py deploy` 只部署日志函数，不包含该遥测函数。
 
-```bash
-# 使用 boto3 >= 1.44.13；脚本先保存原状态，已开启时不修改。
-python scripts/enable_global_metrics.py --profile target-global --region us-east-1
-aws cloudwatch get-otel-enrichment --profile target-global --region us-east-1
-# Status: Running
-```
+| 环境变量 | 内容 |
+|---|---|
+| SOURCE_ACCOUNT / SOURCE_INSTANCE / SOURCE_REGION | 批准的中国区账号、实例与区域 |
+| SOURCE_TRACE_LOG_GROUP | /omni/source/traces |
+| SOURCE_OTLP_METRIC_LOG_GROUP | /omni/source/otlp-metrics |
+| STATE_TABLE | DynamoDB 去重状态表 |
+| DEST_REGION / DEST_ROLE_ARN / AUDIENCE | Global 区域、写入角色、联合受众 |
 
-参考脚本默认仅启用 AWS/EC2 CPUUtilization 的原生指标 enrichment，不附带资源标签；已有筛选配置会保留。这个接收端配置不改变中国区应用指标的白名单。部署后检查 Services 的请求数、错误率和 Health。
+为两个源日志组分别创建空过滤模式的订阅，目标均为同一遥测 Lambda。调用授权限定 SourceAccount 和对应日志组 ARN；宁夏区本例验证的服务主体为 `logs.cn-northwest-1.amazonaws.com`，其他区域须核对区域服务主体。
 
-在 **Global 接收区域**开启 Transaction Search，配置 X-Ray 向 `aws/spans` 和 `/aws/application-signals/data` 写入的资源策略。按照[官方 API 步骤](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Enable-TransactionSearch.html)完成设置后验证：
+DynamoDB 使用字符串分区键 `id`、TTL 属性 `expires`，执行角色只需该表 GetItem / PutItem / UpdateItem；保留 Lambda 运行日志权限，建议并发数为2。**不为新链路创建指标拉取调度**；迁移时验收后禁用旧 EventBridge 规则并停止旧手工指标生产端，避免重复上报。
 
-```bash
-aws xray get-trace-segment-destination --profile target-global --region us-east-1
-# Destination: CloudWatchLogs，Status: ACTIVE
-```
+Lambda 根据订阅来源重建资源身份，不转发任意 header、cookie、请求体和 exemplar。Metrics 只接受 `opentelemetry.instrumentation.flask` scope 的 `http.server.request.duration`，单位秒；校验批准的 route/method/status、时间、count/sum 和桶计数一致性。
 
-为现有 Dataset integration 执行角色追加 `logs:IntegrateWithDataset`，仅覆盖 `aws/spans`。该权限使用日志组 ARN `arn:aws:logs:<region>:<account-id>:log-group:aws/spans`，不加 `:*`。保留已有日志组权限与 `cloudwatch:PutRecords`。权限变更生效后，新到达的 Span 才会转入 Dataset。
+## 3. Global 接收
 
-## 4. Lambda 过滤并发送 OTLP
+在写入角色追加 `xray:PutTraceSegments`、`xray:PutTelemetryRecords`、`cloudwatch:PutMetricData`。遥测 Lambda 以临时凭证签名调用：
 
-复用已有 `GetWebIdentityToken → AssumeRoleWithWebIdentity` 流程。Lambda 使用目标临时凭证进行 SigV4 签名：
-
-| 信号 | 接收 URL | SigV4 service |
+| 信号 | OTLP 接收 URL | SigV4 service |
 |---|---|---|
-| Traces | `https://xray.<region>.amazonaws.com/v1/traces` | `xray` |
-| Metrics | `https://monitoring.<region>.amazonaws.com/v1/metrics` | `monitoring` |
+| Traces | https://xray.<region>.amazonaws.com/v1/traces | xray |
+| Metrics | https://monitoring.<region>.amazonaws.com/v1/metrics | monitoring |
 
-Trace 白名单保留结构字段和批准的 HTTP 属性，不复制 header、cookie、请求体、query 或任意异常文本。资源身份根据受信任的源账号、区域和实例配置生成。检查 HTTP 响应及 OTLP `partialSuccess`，存在拒收时重试。
+在 Global 接收区域开启 [Transaction Search](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Enable-TransactionSearch.html)，确认 destination 为 CloudWatchLogs / ACTIVE。为 Dataset integration 角色追加 `logs:IntegrateWithDataset`，资源为 `arn:aws:logs:<region>:<account-id>:log-group:aws/spans`，不加 `:*`；保留原日志权限。
 
-中国区汇总后转发的指标采用兼容 CloudWatch OTel 插件的 span metrics 契约：
+本例保持 Global OTel enrichment 为 Running，已有筛选范围不覆盖；可执行 `scripts/enable_global_metrics.py --profile target-global --region us-east-1` 检查和配置。Services 使用 Global 从 Trace 派生的原生指标，scope 为 `cloudwatch.aws/xray/span-metrics`；自定义转发器不添加 `aws.otel.span.metrics.schema` 标记。
 
-- scope：`cloudwatch.plugin.otel.span_metrics`。
-- `traces.span.metrics.calls`：cumulative Sum，单位 `{call}`。
-- `traces.span.metrics.duration`：cumulative Histogram，单位 `s`。
-- resource 包含服务身份；datapoint 包含 `span.name`、`span.kind`、`status.code` 和批准的 HTTP 属性。
+## 4. 查询与验收
 
-datapoint 同时写入固定的 `service.name`，供转发指标查询筛选。服务身份以转发配置为准，不接受正文覆盖。累计计数和累计直方图必须持久化，并设置稳定的累计起始时间；函数重启不清零。
-
-请求数和桶计数使用中国区 CloudWatch 的 `Sum`，延迟保留 Sum / SampleCount。毫秒转换为秒；保留真实桶计数，不用平均值重建分布。Trace 事件使用稳定事件 ID 记录投递状态；指标使用水位、互斥租约与固定重试载荷。至少一次投递及确认超时仍可能导致重复。
-
-### Services 的服务指标
-
-Global 根据经过白名单过滤的 Trace 生成原生服务指标，scope 为 `cloudwatch.aws/xray/span-metrics`。这组指标用于 Services 的请求数、错误率、延迟与 Health；中国区 CloudWatch 汇总后经 OTLP 转发的累计指标用于独立查询和对账。
-
-自定义 Trace 转发器不添加 `aws.otel.span.metrics.schema`。该标记用于 SDK span metrics；手动添加会影响云端原生 span metrics 的生成。本示例保持 Global OTel enrichment 为 Running，并移除手动添加的 SDK 标记后，Services 能识别请求数与耗时指标。
-
-两组指标名称相同，查询必须指定 scope；不能将原生 delta 指标与转发的 cumulative 指标相加。原生指标由已转发的 Span 生成，若 Trace 采样或丢弃，请求统计也会受影响；需要全量统计时，保留中国区汇总指标独立对账。
-
-## 5. 验收
-
-暂停背景流量，向应用发出固定 100 次 HTTP 请求，其中 10 次返回 5xx。比较相同时间窗口：
-
-1. 中国区与 Global 均有 100 条访问日志，Trace ID 一致。
-2. Global `aws/spans` 包含 100 个对应 Span，10 个为 ERROR。
-3. 中国区请求数 / 错误数为 100 / 10；Global OTLP 的计数、延迟 count / sum 与直方图桶一致。
-4. Omni `traces.default` 能查询新 Span；Services 显示对应服务，验证请求率、错误率、延迟与 instrumentation 状态。
-
-数据接收、PromQL 可查询和 Services 自动关联分别验收。指标能查询不代表 Services 的 Health 已填充，应检查节点的 metrics metadata 与页面实际结果。
-
-Trace SQL 示例：
-
-```sql
-SELECT traceId, spanId, name, status, durationNano
-FROM "traces.default"
-WHERE `@timestamp` BETWEEN NOW() - INTERVAL '15' MINUTE AND NOW()
-  AND resource['attributes']['service.name'] = 'checkout'
-ORDER BY `@timestamp` DESC
-LIMIT 100
-```
-
-累计请求数趋势示例：
+自动 HTTP 直方图 count 表示请求数，按状态码筛选错误数；sum/count 计算平均耗时，桶用于分位数。累计样本不能跨导出周期直接求和。查询见 [service-metrics.promql](../queries/service-metrics.promql)；Services 指标见 [incident-metrics.promql](../queries/incident-metrics.promql)。两组指标分别查询，不混加。
 
 ```promql
-sum(increase({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.plugin.otel.span_metrics", "@resource.service.name"="checkout", "service.name"="checkout"}[5m]))
+sum(histogram_count({"http.server.request.duration", "@resource.service.name"="checkout", "@instrumentation.@name"="opentelemetry.instrumentation.flask"}))
 ```
 
-错误请求数增加 `"status.code"="ERROR"` 过滤。固定窗口验收使用窗口两端累计值之差；`increase` 可能进行边界外推，不用于逐条精确对账。Metrics 不经过 Dataset integration。
+验收包括：实际响应 Trace ID 在两端日志和 Omni Trace 中逐一对应；Trace scope 显示 Flask 自动埋点；固定 SDK 导出时间的 histogram count/sum 与 Global 一致；停止旧同步后指标仍增长；Services 具备 Logs / Traces / Metrics。故障场景见 [incident-demo.md](incident-demo.md)。
 
-查看 Services 使用的原生请求数：
-
-```promql
-sum(sum_over_time({"traces.span.metrics.calls", "@instrumentation.@name"="cloudwatch.aws/xray/span-metrics", "@resource.service.name"="checkout"}[5m]))
-```
-
-部署后等待新数据进入 Context Graph，在 Services 刷新当前时间范围；样本不足时 Health 仍可显示 No data。
-
-## 参考
-
-- [发送遥测与 Dataset integration](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-send-telemetry.html)
-- [OTLP 端点与限制](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-OTLPEndpoint.html)
-- [Transaction Search](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Enable-TransactionSearch.html)
-- [CloudWatch OTel span metrics](https://github.com/aws-observability/aws-otel-python-instrumentation/tree/main/cloudwatch-plugin-otel)
-- [PromQL 查询](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-PromQL-Querying.html)
+参考：[ADOT Python 自动埋点](https://aws-otel.github.io/docs/getting-started/python-sdk/auto-instr/)、[CloudWatch OTLP 端点](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-OTLPEndpoint.html)、[Omni 遥测接入](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-send-telemetry.html)。

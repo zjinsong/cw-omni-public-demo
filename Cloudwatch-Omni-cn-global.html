@@ -247,35 +247,35 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 <main class="deck" aria-label="中国区接入 Global CloudWatch Omni">
 <header class="deck-header"><span><b class="mark"></b>CLOUDWATCH OMNI</span><span>中国区 → GLOBAL</span></header>
 <section class="slide is-active" data-title="整体架构">
- <div class="page-head"><p class="kicker">01 / 整体架构</p><h2>中国区遥测接入 Global CloudWatch Omni</h2><p class="subtitle">Logs、Traces、Metrics 在中国区采集，由 Lambda 过滤后转发至 Global。</p></div>
+ <div class="page-head"><p class="kicker">01 / 整体架构</p><h2>中国区遥测接入 Global CloudWatch Omni</h2><p class="subtitle">ADOT 自动生成 Trace / Metrics，经中国区日志订阅与 Lambda 过滤转发至 Global。</p></div>
  <div class="content architecture-page"><div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" class="architecture" viewBox="0 0 1720 610" role="img" aria-labelledby="arch-title arch-desc">
 <title id="arch-title">中国区 Logs、Traces、Metrics 接入 Global CloudWatch Omni</title>
 <desc id="arch-desc">EC2 只写中国区 CloudWatch。中国区 Lambda 过滤后，通过身份联合写 Global。日志和 Trace 经 Dataset integration，指标由 Omni 直接查询。</desc>
 <style>text{font-family:'Segoe UI','Microsoft YaHei',sans-serif;fill:#152d43}.box{fill:#fff;stroke:#bacbd6;stroke-width:1.5}.title{font-size:23px;font-weight:650}.detail{font-size:19px;fill:#4a6174}.arrow{fill:none;stroke:#006e78;stroke-width:2.5;marker-end:url(#data-arrow)}.label{font-size:25px;font-weight:700}</style>
 <defs><marker id="data-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9Z" fill="#006e78"/></marker></defs>
 <rect width="825" height="610" rx="18" fill="#edf6f5"/><rect x="855" width="865" height="610" rx="18" fill="#edf3fb"/>
-<text x="30" y="44" class="label">AWS 中国 · 采集、汇总与过滤</text><text x="885" y="44" class="label">AWS Global · 接入与查询</text>
+<text x="30" y="44" class="label">AWS 中国 · 自动采集与过滤</text><text x="885" y="44" class="label">AWS Global · 接入与查询</text>
 <rect x="25" y="92" width="205" height="101" rx="10" class="box"/><text x="43" y="130" class="title">Logs</text><text x="43" y="166" class="detail">应用访问日志</text>
 <rect x="270" y="92" width="230" height="101" rx="10" class="box"/><text x="288" y="130" class="title">中国区 Logs</text><text x="288" y="166" class="detail">订阅触发</text>
-<rect x="540" y="92" width="255" height="101" rx="10" class="box"/><text x="558" y="130" class="title">中国区 Lambda</text><text x="558" y="166" class="detail">字段过滤 / 打码</text>
+<rect x="540" y="92" width="255" height="101" rx="10" class="box"/><text x="558" y="130" class="title">日志 Lambda</text><text x="558" y="166" class="detail">字段过滤 / 打码</text>
 <rect x="885" y="92" width="245" height="101" rx="10" class="box"/><text x="903" y="130" class="title">Global 接收端点</text><text x="903" y="166" class="detail">日志组写入</text>
 <rect x="1210" y="92" width="480" height="101" rx="10" class="box"/><text x="1228" y="130" class="title">Dataset → Omni</text><text x="1228" y="166" class="detail">SQL 日志查询</text>
 <path d="M230 142H265M500 142H535M795 142H880M1130 142H1205" class="arrow"/>
-<rect x="25" y="224" width="205" height="101" rx="10" class="box"/><text x="43" y="262" class="title">Traces</text><text x="43" y="298" class="detail">HTTP 请求 Span</text>
+<rect x="25" y="224" width="205" height="101" rx="10" class="box"/><text x="43" y="262" class="title">Traces</text><text x="43" y="298" class="detail">ADOT 自动 Span</text>
 <rect x="270" y="224" width="230" height="101" rx="10" class="box"/><text x="288" y="262" class="title">中国区 Logs</text><text x="288" y="298" class="detail">OTLP JSON</text>
-<rect x="540" y="224" width="255" height="101" rx="10" class="box"/><text x="558" y="262" class="title">中国区 Lambda</text><text x="558" y="298" class="detail">结构校验 / 白名单</text>
+<rect x="540" y="224" width="255" height="101" rx="10" class="box"/><text x="558" y="262" class="title">遥测 Lambda</text><text x="558" y="298" class="detail">结构校验 / 白名单</text>
 <rect x="885" y="224" width="245" height="101" rx="10" class="box"/><text x="903" y="262" class="title">OTLP Traces</text><text x="903" y="298" class="detail">Transaction Search</text>
 <rect x="1210" y="224" width="480" height="101" rx="10" class="box"/><text x="1228" y="262" class="title">Dataset → Omni</text><text x="1228" y="298" class="detail">Trace / Services · 原生服务指标</text>
 <path d="M230 274H265M500 274H535M795 274H880M1130 274H1205" class="arrow"/>
-<rect x="25" y="356" width="205" height="101" rx="10" class="box"/><text x="43" y="394" class="title">Metrics</text><text x="43" y="430" class="detail">请求数 / 延迟桶</text>
-<rect x="270" y="356" width="230" height="101" rx="10" class="box"/><text x="288" y="394" class="title">中国区 Metrics</text><text x="288" y="430" class="detail">分钟统计</text>
-<rect x="540" y="356" width="255" height="101" rx="10" class="box"/><text x="558" y="394" class="title">中国区 Lambda</text><text x="558" y="430" class="detail">定时拉取 / 白名单</text>
-<rect x="885" y="356" width="245" height="101" rx="10" class="box"/><text x="903" y="394" class="title">OTLP Metrics</text><text x="903" y="430" class="detail">Span metrics</text>
-<rect x="1210" y="356" width="480" height="101" rx="10" class="box"/><text x="1228" y="394" class="title">Omni 直接查询</text><text x="1228" y="430" class="detail">PromQL · 中国区指标对账</text>
+<rect x="25" y="356" width="205" height="101" rx="10" class="box"/><text x="43" y="394" class="title">Metrics</text><text x="43" y="430" class="detail">ADOT 自动直方图</text>
+<rect x="270" y="356" width="230" height="101" rx="10" class="box"/><text x="288" y="394" class="title">中国区 Logs</text><text x="288" y="430" class="detail">OTLP JSON · 订阅</text>
+<rect x="540" y="356" width="255" height="101" rx="10" class="box"/><text x="558" y="394" class="title">遥测 Lambda</text><text x="558" y="430" class="detail">订阅触发 / 白名单</text>
+<rect x="885" y="356" width="245" height="101" rx="10" class="box"/><text x="903" y="394" class="title">OTLP Metrics</text><text x="903" y="430" class="detail">HTTP 耗时直方图</text>
+<rect x="1210" y="356" width="480" height="101" rx="10" class="box"/><text x="1228" y="394" class="title">Omni 直接查询</text><text x="1228" y="430" class="detail">PromQL · 自动采集指标</text>
 <path d="M230 406H265M500 406H535M795 406H880M1130 406H1205" class="arrow"/>
 <rect x="25" y="516" width="1670" height="68" rx="10" fill="#fff" stroke="#295ca0" stroke-dasharray="7 4"/>
-<text x="48" y="557" class="title">Lambda：源 STS 签发 JWT → Global STS 验证 OIDC 信任 → 临时凭证 + SigV4 写入</text></svg></div><div class="architecture-summary"><div><b>源端采集</b><span>应用 → 中国区 Logs / Metrics</span></div><div><b>跨分区写入</b><span>Lambda 联合身份 → Logs / OTLP</span></div><div><b>目标端查询</b><span>日志与链路经 Dataset；指标直接查询</span></div></div></div>
- <aside class="notes">EC2 应用在中国区产生访问日志、请求 Span 和服务指标。Logs 与 Trace 进入源日志组，通过订阅触发 Lambda；Metrics 在中国区 CloudWatch 汇总，Lambda 定时拉取完整分钟统计。Lambda 按白名单重建遥测，使用联合临时凭证向 Global 写入。日志与 Trace 经 Dataset integration 接入 Omni，指标由 Omni 直接查询。</aside>
+<text x="48" y="557" class="title">Lambda：源 STS 签发 JWT → Global STS 验证 OIDC 信任 → 临时凭证 + SigV4 写入</text></svg></div><div class="architecture-summary"><div><b>源端采集</b><span>ADOT → 本机适配器 → Logs</span></div><div><b>跨分区写入</b><span>Lambda 联合身份 → Logs / OTLP</span></div><div><b>目标端查询</b><span>日志与链路经 Dataset；指标直接查询</span></div></div></div>
+ <aside class="notes">EC2 应用在中国区产生访问日志、请求 Span 和服务指标。Logs 与 Trace 进入源日志组，通过订阅触发 Lambda；Metrics 在中国区 CloudWatch 汇总，Lambda 定时拉取完整OTLP JSON · 订阅。Lambda 按白名单重建遥测，使用联合临时凭证向 Global 写入。日志与 Trace 经 Dataset integration 接入 Omni，指标由 Omni 直接查询。</aside>
 </section>
 <section class="slide" data-title="IAM 联合原理">
  <div class="page-head"><p class="kicker">02 / IAM 联合原理</p><h2>以中国区角色身份，获取 Global 临时凭证</h2><p class="subtitle">源 STS 签发 JWT；目标 STS 验证来源与信任条件，返回目标角色会话。</p></div>
@@ -297,10 +297,10 @@ pre{background:var(--surface-2);border:1px solid var(--border);border-radius:9px
 <section class="slide" data-title="实施部署">
  <div class="page-head"><p class="kicker">03 / 实施部署</p><h2>分别配置源端转发、目标端授权与 Omni 接入</h2><p class="subtitle">部署顺序：身份联合 → Global 接收配置 → 中国区采集与转发 → 三类数据验收。</p></div>
  <div class="content deployment-page"><div class="three deployment-columns">
- <article class="panel"><span class="label">中国区管理员</span><h3>采集与转发</h3><ol><li>开启出站联合，授权 Lambda 执行角色获取 JWT。</li><li>部署转发函数，配置目标区域、日志组、角色 ARN 和 audience。</li><li>Logs / Trace 使用订阅；指标先在中国区汇总，再由定时任务读取。</li></ol><div class="deployment-tag">应用仅连接中国区；Lambda 统一过滤</div></article>
+ <article class="panel"><span class="label">中国区管理员</span><h3>采集与转发</h3><ol><li>开启出站联合，授权 Lambda 执行角色获取 JWT。</li><li>部署日志与遥测两个 Lambda，配置目标区域、角色 ARN 和 audience。</li><li>ADOT 自动采集；Trace / Metrics 经本机 OTLP 适配器、Agent 和日志订阅转发。</li></ol><div class="deployment-tag">应用仅连接中国区；Lambda 统一过滤</div></article>
  <article class="panel"><span class="label">Global 管理员</span><h3>身份信任与遥测写入</h3><ol><li>注册源 issuer 为 OIDC provider，并配置相同 audience。</li><li>创建写入角色，限定源角色、受众与来源区域。</li><li>创建目标日志组；授权 Logs 写入和 Trace / Metric OTLP 接收。</li></ol><div class="deployment-tag">中国区不保存 Global 长期访问密钥</div></article>
  <article class="panel tint"><span class="label">Global 管理员</span><h3>Omni 数据接入</h3><ol><li>复用已有 Domain 与 Space；未开通时先完成目标区域配置。</li><li>启用 Transaction Search 与 OTel enrichment，配置 Dataset 接入。</li><li>授予 Space 访问权限；验证日志、链路及 Services 服务指标。</li></ol><div class="deployment-tag">Dataset 角色属于 Global 本地配置</div></article>
- </div><div class="deployment-checks"><div><b>排障演示</b>注入支付延迟 → Services 错误率 → 失败 Trace → 同 ID 原因日志 → 恢复验证。</div><div><b>注意</b>仅 Lambda 访问 Global；指标等待完整分钟窗口；保留来源区域与资源标识。</div></div></div>
+ </div><div class="deployment-checks"><div><b>排障演示</b>注入支付延迟 → Services 错误率 → 失败 Trace → 同 ID 原因日志 → 恢复验证。</div><div><b>注意</b>仅 Lambda 访问 Global；SDK 每 10 秒自动导出指标；无需定时拉取。</div></div></div>
  <aside class="notes">已有 Omni 时无需为跨分区转发重新创建 Dataset 角色，只需要检查现有执行角色是否覆盖目标日志组。资源身份由 Lambda 根据订阅来源与实例日志流生成。完整命令、策略和官方资料在仓库部署文档中。</aside>
 </section>
 <section class="slide" data-title="故障场景与恢复">

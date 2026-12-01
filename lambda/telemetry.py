@@ -3,6 +3,7 @@ import base64
 import gzip
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -20,6 +21,7 @@ from botocore.credentials import Credentials
 REGION = os.environ.get('SOURCE_REGION', 'cn-northwest-1')
 DEST = os.environ.get('DEST_REGION', 'us-east-1')
 GROUP = os.environ.get('SOURCE_TRACE_LOG_GROUP','/omni/source/traces')
+METRIC_GROUP = os.environ.get('SOURCE_OTLP_METRIC_LOG_GROUP', '/omni/source/otlp-metrics')
 POLICY = json.loads(Path(__file__).with_name('telemetry-policy.json').read_text())
 ROUTES = list(POLICY['routes'])
 METRIC_NAMESPACE = os.environ.get('SOURCE_METRIC_NAMESPACE','CloudWatchOmni/Checkout')
@@ -69,8 +71,66 @@ def sanitize(document, owner, instance):
                         'http.response.status_code': {'intValue': str(code)}}.items()]})
     if not 1 <= len(result) <= 100:
         raise ValueError('invalid batch size')
+    automatic = any(sc.get('scope', {}).get('name') == 'opentelemetry.instrumentation.flask'
+        for rs in document.get('resourceSpans', []) for sc in rs.get('scopeSpans', []))
     return {'resourceSpans': [{'resource': resource(owner, instance), 'scopeSpans': [
-        {'scope': {'name': 'checkout.http'}, 'spans': result}]}]}
+        {'scope': {'name': 'opentelemetry.instrumentation.flask' if automatic else 'checkout.http'}, 'spans': result}]}]}
+
+
+def sanitize_metrics(document, owner, instance):
+    """Accept only automatic Flask HTTP duration histograms and bounded dimensions."""
+    if not isinstance(document, dict):
+        raise ValueError('OTLP document must be an object')
+    clean = []
+    for rs in document.get('resourceMetrics', []):
+        for scope in rs.get('scopeMetrics', []):
+            if scope.get('scope', {}).get('name') != 'opentelemetry.instrumentation.flask':
+                continue
+            for metric in scope.get('metrics', []):
+                if metric.get('name') != 'http.server.request.duration' or metric.get('unit') != 's':
+                    continue
+                hist = metric.get('histogram', {})
+                temporality = hist.get('aggregationTemporality')
+                if temporality not in (1, 2):
+                    raise ValueError('invalid metric temporality')
+                points = []
+                for point in hist.get('dataPoints', []):
+                    attrs = {a['key']: a['value'] for a in point.get('attributes', [])}
+                    route = attrs.get('http.route', {}).get('stringValue')
+                    if route not in ROUTES:
+                        continue  # health checks / unmatched routes are not approved business dimensions
+                    method = attrs.get('http.request.method', {}).get('stringValue')
+                    code = int(attrs.get('http.response.status_code', {}).get('intValue', 0))
+                    if method != POLICY['routes'][route] or str(code) not in POLICY['status_codes']:
+                        raise ValueError('unapproved metric dimensions')
+                    start, end = int(point['startTimeUnixNano']), int(point['timeUnixNano'])
+                    count = int(point['count'])
+                    total = float(point.get('sum', 0))
+                    bounds = [float(v) for v in point.get('explicitBounds', [])]
+                    buckets = [int(v) for v in point.get('bucketCounts', [])]
+                    if not (0 < start <= end and abs(time.time_ns() - end) < 86400_000_000_000
+                        and 0 <= count <= 1_000_000_000 and math.isfinite(total) and 0 <= total <= count * 60
+                        and len(bounds) <= 64 and all(math.isfinite(v) and v >= 0 for v in bounds)
+                        and all(a < b for a, b in zip(bounds, bounds[1:]))
+                        and len(buckets) == len(bounds) + 1 and all(v >= 0 for v in buckets)
+                        and sum(buckets) == count):
+                        raise ValueError('invalid histogram')
+                    points.append({'startTimeUnixNano': str(start), 'timeUnixNano': str(end),
+                        'count': str(count), 'sum': total, 'explicitBounds': bounds,
+                        'bucketCounts': [str(v) for v in buckets],
+                        'attributes': [{'key': k, 'value': v} for k, v in {
+                            'http.route': {'stringValue': route},
+                            'http.request.method': {'stringValue': method},
+                            'http.response.status_code': {'intValue': str(code)}}.items()]})
+                if len(points) > 100:
+                    raise ValueError('metric batch too large')
+                if points:
+                    clean.append({'name': 'http.server.request.duration', 'unit': 's',
+                        'histogram': {'aggregationTemporality': temporality, 'dataPoints': points}})
+    if not 1 <= len(clean) <= 100:
+        raise ValueError('no approved HTTP metrics')
+    return {'resourceMetrics': [{'resource': resource(owner, instance), 'scopeMetrics': [{
+        'scope': {'name': 'opentelemetry.instrumentation.flask'}, 'metrics': clean}]}]}
 
 
 def credentials():
@@ -79,7 +139,7 @@ def credentials():
         return _credentials
     print('federation: source token')
     token = boto3.client('sts', region_name=REGION, config=NET).get_web_identity_token(
-        Audience=[os.environ['AUDIENCE']], SigningAlgorithm='ES384', DurationSeconds=300)['WebIdentityToken']
+        Audience=[os.environ.get('AUDIENCE', 'omni-demo')], SigningAlgorithm='ES384', DurationSeconds=300)['WebIdentityToken']
     print('federation: target credentials')
     c = boto3.client('sts', region_name=DEST, config=NET.merge(Config(signature_version=UNSIGNED))).assume_role_with_web_identity(
         RoleArn=os.environ['DEST_ROLE_ARN'], RoleSessionName='omni-telemetry', WebIdentityToken=token)['Credentials']
@@ -112,15 +172,18 @@ def lambda_handler(event, context):
     if payload.get('messageType') != 'DATA_MESSAGE':
         return {'skipped': True}
     owner, instance = payload.get('owner', ''), payload.get('logStream', '')
-    if payload.get('logGroup') != GROUP or owner != os.environ['SOURCE_ACCOUNT'] or instance != os.environ['SOURCE_INSTANCE']:
+    group = payload.get('logGroup')
+    if group not in (GROUP, METRIC_GROUP) or owner != os.environ['SOURCE_ACCOUNT'] or instance != os.environ['SOURCE_INSTANCE']:
         raise ValueError('unapproved source envelope')
     table = boto3.resource('dynamodb', region_name=REGION).Table(TABLE)
     sent = dropped = 0
     pending = []
     for item in payload['logEvents']:
-        key = hashlib.sha256(f"{owner}/{GROUP}/{instance}/{item['id']}".encode()).hexdigest()
+        key = hashlib.sha256(f"{owner}/{group}/{instance}/{item['id']}".encode()).hexdigest()
         try:
-            body = sanitize(json.loads(item['message']), owner, instance)
+            signal = 'metrics' if group == METRIC_GROUP else 'traces'
+            sanitizer = sanitize_metrics if signal == 'metrics' else sanitize
+            body = sanitizer(json.loads(item['message']), owner, instance)
         except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
             dropped += 1
             continue
@@ -137,11 +200,10 @@ def lambda_handler(event, context):
         pending.append((key,body))
     for offset in range(0,len(pending),100):
         chunk = pending[offset:offset+100]
-        combined = {'resourceSpans':[{'resource':resource(owner,instance),'scopeSpans':[
-            {'scope':{'name':'checkout.http'},'spans':[span for _,body in chunk
-                for rs in body['resourceSpans'] for sc in rs['scopeSpans'] for span in sc['spans']]}]}]}
+        root = 'resourceMetrics' if group == METRIC_GROUP else 'resourceSpans'
+        combined = {root: [rs for _, body in chunk for rs in body[root]]}
         try:
-            send(combined, 'traces')
+            send(combined, 'metrics' if group == METRIC_GROUP else 'traces')
         except Exception:
             for key,_ in pending:
                 table.update_item(Key={'id':key},UpdateExpression='SET lease = :zero',ExpressionAttributeValues={':zero':0})
@@ -149,7 +211,7 @@ def lambda_handler(event, context):
         for key,_ in chunk:
             table.update_item(Key={'id': key}, UpdateExpression='SET #s = :s', ExpressionAttributeNames={'#s': 'state'}, ExpressionAttributeValues={':s': 'SENT'})
             sent += 1
-    print(json.dumps({'signal': 'traces', 'sent': sent, 'dropped': dropped}))
+    print(json.dumps({'signal': 'metrics' if group == METRIC_GROUP else 'traces', 'sent': sent, 'dropped': dropped}))
     return {'sent': sent, 'dropped': dropped}
 
 

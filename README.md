@@ -1,8 +1,8 @@
 # 中国区遥测接入 Global CloudWatch Omni
 
-通过 CloudWatch Logs 订阅与 Lambda，将中国区 EC2 日志写入 Global CloudWatch Logs，再接入目标区域的 Omni。Trace 与 Metrics 的扩展路径见 [遥测接入配置](docs/telemetry.md)。Lambda 使用 IAM 出站身份联合获取目标角色临时凭证，无需配置 Global 长期访问密钥。
+中国区 EC2 使用 ADOT 自动采集 HTTP Trace 和 Metrics，连同业务日志经 CloudWatch Agent、Logs 订阅和 Lambda 过滤后接入 Global CloudWatch Omni。完整链路见 [遥测接入配置](docs/telemetry.md)。Lambda 使用 IAM 出站身份联合获取目标角色临时凭证，无需配置 Global 长期访问密钥。
 
-[故障排查演示](docs/incident-demo.md) · [HTML 演示稿](cloudwatch-omni-cn-global.html) · [参数模板](config.example.json) · [转发器源码](lambda/handler.py)
+[故障排查演示](docs/incident-demo.md) · [HTML 演示稿](Cloudwatch-Omni-cn-global.html) · [参数模板](config.example.json) · [转发器源码](lambda/handler.py)
 
 ## 架构流程
 
@@ -16,9 +16,12 @@ flowchart LR
     subgraph CN["AWS 中国 · cn-northwest-1"]
         EC2["EC2 应用 · Logs / Traces / Metrics"] --> AGENT["CloudWatch Agent"]
         AGENT --> CLOG["中国区日志组"]
-        CLOG -->|"Logs / Trace 订阅"| FN["Lambda 转发器"]
-        EC2 --> CMETRIC["中国区 CloudWatch Metrics"]
-        CMETRIC -->|"完整分钟统计 / 白名单"| FN
+        CLOG -->|"业务日志订阅"| FN["日志 Lambda：过滤 / 打码"]
+        EC2 --> ADOT["ADOT 自动埋点 · OTLP/HTTP"]
+        ADOT --> SPOOL["本机适配器 · JSONL"]
+        SPOOL --> AGENT
+        AGENT --> TLOG["Trace / Metric 日志组"]
+        TLOG -->|"订阅触发"| TFN["遥测 Lambda：结构校验 / 白名单"]
         FN -.->|"GetWebIdentityToken"| CSTS["中国区 STS"]
         CSTS -.->|"短期 JWT"| FN
     end
@@ -36,13 +39,17 @@ flowchart LR
     FN -.->|"AssumeRoleWithWebIdentity"| GSTS
     GSTS -.->|"角色临时凭证"| FN
     FN -->|"过滤、打码、资源标识 · PutLogEvents"| GLOG
-    FN -->|"SigV4 OTLP Traces"| SPANS
-    FN -->|"SigV4 OTLP Metrics"| METRICS
+    TFN -.->|"同一身份联合流程"| GSTS
+    GSTS -.->|"角色临时凭证"| TFN
+    TFN -->|"SigV4 OTLP Traces"| SPANS
+    TFN -->|"SigV4 OTLP Metrics"| METRICS
 ```
 
 </details>
 
-Global 从过滤后的 Trace 派生 Services 服务指标；中国区汇总后转发的 Metrics 用于独立查询与对账。两组指标按 instrumentation scope 区分，查询时不混加。
+ADOT 自动生成 `http.server.request.duration` 直方图，每 10 秒经 OTLP 导出；不再使用 EventBridge 定时拉取中国区指标。Global 另外从 Trace 派生 Services 服务指标，两组指标按 scope 区分，不能混加。
+
+两个 Lambda 分别负责业务日志过滤打码，以及 Trace / Metric 结构校验和跨分区转发。自动埋点入口为 [auto_app.py](examples/checkout/auto_app.py)，由 `opentelemetry-instrument` 启动；本机 [OTLP 适配器](examples/checkout/otlp_receiver.py) 不是官方 ADOT Collector。下文步骤 1–7 部署日志基础链路，自动埋点与遥测函数按 [telemetry.md](docs/telemetry.md) 配置。
 
 实线为遥测路径，虚线为身份与授权路径。日志与 Trace 经 Dataset integration 接入；Metrics 由 Omni 直接查询。Dataset integration、Domain 和 Space 均在 Global 目标账号、目标区域配置；它们不参与跨分区身份联合。
 
@@ -50,7 +57,7 @@ Global 从过滤后的 Trace 派生 Services 服务指标；中国区汇总后�
 
 | 位置 | 资源 | 配置责任 |
 |---|---|---|
-| 中国区 | EC2 实例角色、Agent、源日志组、订阅、转发 Lambda、执行角色 | 中国区管理员 |
+| 中国区 | EC2、ADOT、本机 OTLP 适配器、Agent、源日志组、订阅、两个 Lambda、状态表及执行角色 | 中国区管理员 |
 | Global | 来源 OIDC provider、日志写入角色、目标日志组 | Global 管理员 |
 | Global | Dataset integration、Domain、Space、用户访问权限 | Global 管理员；已开通时复用 |
 

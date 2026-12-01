@@ -29,7 +29,7 @@ flowchart LR
 
 ```bash
 sudo python3 scripts/run_incident_demo.py \
-  --url http://127.0.0.1:3000 \
+  --url http://127.0.0.1:3300 \
   --state-file /etc/omni-demo/state \
   --requests 160 --align-minutes \
   --output /tmp/incident-result.json
@@ -47,7 +47,7 @@ sudo python3 scripts/run_incident_demo.py \
 
 ```bash
 printf 'incident\n' | sudo tee /etc/omni-demo/state
-curl -X POST http://127.0.0.1:3000/api/pay
+curl -X POST http://127.0.0.1:3300/api/pay
 printf 'normal\n' | sudo tee /etc/omni-demo/state
 ```
 
@@ -59,7 +59,7 @@ printf 'normal\n' | sudo tee /etc/omni-demo/state
 
 Services 的 Health 需要统计窗口内至少 100 次请求。单个路由每阶段只有 40 次，因此 Operation health 可能仍显示 No data；用错误数与延迟继续定位。撤销注入后，HTTP 立即恢复，滚动窗口中的错误率要等故障数据移出窗口才会归零。
 
-PromQL 示例：[错误率与 P99](../queries/incident-metrics.promql)。Services 使用原生 delta scope；中国区汇总后转发的 cumulative 指标独立查询，不跨 scope 相加。
+PromQL 示例：[错误率与 P99](../queries/incident-metrics.promql)。Services 使用原生 delta scope；ADOT 自动导出的 HTTP 耗时直方图独立查询，不与 Services 指标相加。
 
 ## 4. 从失败 Trace 查到原因日志
 
@@ -90,4 +90,4 @@ ORDER BY `@timestamp` DESC
 
 按输出文件中的三个完整分钟分别核对：两端访问日志、唯一 Trace ID、错误 Span、指标请求数和错误数。故障阶段应为 160 / 40，恢复阶段为 160 / 0；恢复请求应为 HTTP 200、OK Span，耗时回到约 25ms。
 
-中国区汇总指标等待分钟结束后三分钟再转发；Dataset、原生服务指标与服务图也存在处理延迟。使用相同事件时间窗口比较，不以页面瞬时状态替代对账。
+ADOT 指标每10秒自动导出；日志订阅、Dataset、原生服务指标与服务图存在处理延迟。使用相同事件时间窗口比较，不以页面瞬时状态替代对账。
