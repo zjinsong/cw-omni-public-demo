@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1720" height="505" viewBox="0 0 1720 505" role="img" aria-labelledby="fed-title fed-desc">
+      <title id="fed-title">跨分区 IAM 身份联合时序图</title><desc id="fed-desc">Lambda 向中国区 STS 调用 GetWebIdentityToken 获取 JWT，向 Global STS 调用 AssumeRoleWithWebIdentity。Global STS 验证来源 issuer 签名并评估信任条件，返回临时凭证。Lambda 用它调用 Global CloudWatch Logs PutLogEvents。</desc>
+      <style>text{font-family:Segoe UI,Microsoft YaHei,sans-serif;fill:#152d43}.node{fill:#edf3fb;stroke:#7898b5;stroke-width:1.5}.lambda-node{fill:#edf6f5}.omni-node{fill:#edf6f5}.node-title{font-size:24px;font-weight:650}.lifeline{stroke:#b4c4d0;stroke-width:2;stroke-dasharray:7 5;fill:none}.seq-path,.seq-return{fill:none;stroke:#006e78;stroke-width:2.5;marker-end:url(#seq-arrow)}.seq-return{stroke-dasharray:7 4}.arrow-fill{fill:#006e78}.seq-label{font-size:22px}.verify-box{fill:#fff3d6;stroke:#bc9341}</style><rect width="1720" height="505" fill="white"/><defs><marker id="seq-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" class="arrow-fill"/></marker></defs>
+      <rect x="0" y="0" width="390" height="65" rx="12" class="node lambda-node"/><rect x="440" y="0" width="330" height="65" rx="12" class="node"/><rect x="870" y="0" width="370" height="65" rx="12" class="node"/><rect x="1340" y="0" width="380" height="65" rx="12" class="node omni-node"/>
+      <text x="195" y="42" text-anchor="middle" class="node-title">Lambda / 中国区角色</text><text x="605" y="42" text-anchor="middle" class="node-title">中国区 STS</text><text x="1055" y="42" text-anchor="middle" class="node-title">Global STS</text><text x="1530" y="42" text-anchor="middle" class="node-title">Global 接收端点</text>
+      <path d="M195 75V495M605 75V495M1055 75V495M1530 75V495" class="lifeline"/>
+      <path d="M195 130H600" class="seq-path"/><text x="220" y="112" class="seq-label">1. GetWebIdentityToken</text>
+      <path d="M605 195H200" class="seq-return"/><text x="220" y="179" class="seq-label">2. JWT：aud / sub / source_region</text>
+      <path d="M195 267H1050" class="seq-path"/><text x="220" y="249" class="seq-label">3. AssumeRoleWithWebIdentity（JWT + 目标角色 ARN）</text>
+      <rect x="1090" y="285" width="600" height="62" rx="8" class="verify-box"/><text x="1110" y="324" class="seq-label">验签：来源 issuer / JWKS；授权：角色信任条件</text>
+      <path d="M1055 382H200" class="seq-return"/><text x="220" y="364" class="seq-label">4. 返回目标角色临时凭证</text>
+      <path d="M195 470H1525" class="seq-path"/><text x="220" y="452" class="seq-label">5. SigV4 签名写入 Logs / OTLP</text>
+    </svg>
