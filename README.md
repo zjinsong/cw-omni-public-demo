@@ -49,7 +49,7 @@ flowchart LR
 
 ADOT 自动生成 `http.server.request.duration` 直方图，每 10 秒经 OTLP 导出；不再使用 EventBridge 定时拉取中国区指标。Global 另外从 Trace 派生 Services 服务指标，两组指标按 scope 区分，不能混加。
 
-两个 Lambda 分别负责业务日志过滤打码，以及 Trace / Metric 结构校验和跨分区转发。自动埋点入口为 [auto_app.py](examples/checkout/auto_app.py)，由 `opentelemetry-instrument` 启动；本机 [OTLP 适配器](examples/checkout/otlp_receiver.py) 不是官方 ADOT Collector。下文步骤 1–7 部署日志基础链路，自动埋点与遥测函数按 [telemetry.md](docs/telemetry.md) 配置。
+两个 Lambda 分别负责业务日志过滤打码，以及 Trace / Metric 结构校验和跨分区转发。自动埋点入口为 [auto_app.py](examples/checkout/auto_app.py)，由 `opentelemetry-instrument` 启动。下文步骤 1–7 部署日志基础链路，自动埋点与遥测函数按 [telemetry.md](docs/telemetry.md) 配置。
 
 实线为遥测路径，虚线为身份与授权路径。日志与 Trace 经 Dataset integration 接入；Metrics 由 Omni 直接查询。Dataset integration、Domain 和 Space 均在 Global 目标账号、目标区域配置；它们不参与跨分区身份联合。
 
