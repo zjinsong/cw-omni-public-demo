@@ -38,7 +38,7 @@ PORT=3300 .venv/bin/opentelemetry-instrument .venv/bin/python examples/checkout/
 
 支持 GET `/api/cart`、`/api/item`，POST `/api/order`、`/api/pay`；SDK 自动记录 HTTP 请求生命周期、状态与耗时。
 
-[otlp_receiver.py](../examples/checkout/otlp_receiver.py) 是本项目的协议适配器，**不是官方 ADOT Collector**。它监听 `127.0.0.1:4318`，将 OTLP protobuf 转为 JSONL，先落盘再确认接收，并将 Trace/Span ID 转为 OTLP JSON 要求的十六进制。只转存 Flask HTTP 耗时指标。应配置日志轮转和磁盘监控；SDK、本机接收端、日志订阅的重试边界不同，不承诺 exactly-once。
+[otlp_receiver.py](../examples/checkout/otlp_receiver.py) 是本项目的协议适配器。它监听 `127.0.0.1:4318`，将 OTLP protobuf 转为 JSONL，先落盘再确认接收，并将 Trace/Span ID 转为 OTLP JSON 要求的十六进制。只转存 Flask HTTP 耗时指标。应配置日志轮转和磁盘监控；SDK、本机接收端、日志订阅的重试边界不同，不承诺 exactly-once。
 
 ## 2. 中国区采集与遥测 Lambda
 
